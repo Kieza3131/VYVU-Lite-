@@ -12,6 +12,16 @@ let skinny=comparison.skinny,muscular=comparison.muscular,power=comparison.power
 assert(widthAt(muscular,1.2,1.4)>widthAt(skinny,1.2,1.4)*1.4);
 assert(widthAt(power,1.02,1.12)>widthAt(muscular,1.02,1.12));
 console.log('PASS hair geometry and distinct muscular/power silhouettes');
+// Verify the actual shared pose matrices and the baked regional arm weights.
+function distance(a,b){return Math.hypot(...a.map((v,i)=>v-b[i]))}
+for(let frame of ['male','female'])for(let [name,p] of Object.entries(VYVU_LITE.presets)){
+ const b=VYVU_LITE.build({frame,height:174,...p}),rig=b.rig,rest=VYVU_LITE.poseMatrices(rig,0),end=VYVU_LITE.poseMatrices(rig,1),S=VYVU_LITE.transform(end.upper,rig.shoulder),E=VYVU_LITE.transform(end.upper,rig.elbow),W=VYVU_LITE.transform(end.fore,rig.wrist);
+ assert(distance(S,rig.shoulder)<1e-6);assert(Math.abs(distance(S,E)-distance(rig.shoulder,rig.elbow))<1e-6);assert(Math.abs(distance(E,W)-distance(rig.elbow,rig.wrist))<1e-6);assert(W[2]>rig.wrist[2]+.055);assert(W[1]>rig.wrist[1]+.07);
+ let restVertices=[],endVertices=[],handWeights=[],centralMovement=0;
+ for(let i=0;i<b.vertexCount;i++){let j=i*3,w=b.rigWeights[j],f=b.rigWeights[j+1];assert(w>=0&&f>=0&&w+f<=1.000001);let a=VYVU_LITE.poseVertex(b,i,0,rest),e=VYVU_LITE.poseVertex(b,i,1,end);assert(e.every(Number.isFinite));restVertices.push(a);endVertices.push(e);if(Math.abs(b.positions[j])<.045)centralMovement=Math.max(centralMovement,distance(a,e));if(Math.abs(b.positions[j])>rig.wrist[0]-.05&&b.positions[j+1]<.91&&b.positions[j+1]>.79)handWeights.push(f)}
+ assert(centralMovement<.002);assert(handWeights.reduce((a,b)=>a+b,0)/handWeights.length>.95);
+ let ratios=[];for(let i=0;i<b.indices.length;i+=3){for(let j=0;j<3;j++){let u=b.indices[i+j],v=b.indices[i+(j+1)%3],l=distance(restVertices[u],restVertices[v]);if(l>.005)ratios.push(distance(endVertices[u],endVertices[v])/l)}}ratios.sort((a,b)=>a-b);let p99=ratios[Math.floor(ratios.length*.99)];assert(p99<2.1);console.log('Curl',frame,name,'99th percentile edge stretch',p99.toFixed(2),'central movement',centralMovement.toFixed(4));
+}
 const el={},events={},uniforms={},queue=[];let calls=0,clock=0;
 function elem(id,attrs={}){return {id,dataset:{},style:{setProperty(){}},value:attrs.value||'',min:attrs.min||'',max:attrs.max||'',textContent:'',setAttribute(k,v){this[k]=v},addEventListener(k,v){events[id+':'+k]=v},getBoundingClientRect(){return {left:0,top:0,width:390,height:420}},setPointerCapture(){}}}
 for(let m of src.matchAll(/<[^>]+id="([^"]+)"[^>]*>/g)){let attrs=Object.fromEntries([...m[0].matchAll(/(value|min|max)="([^"]+)"/g)].map(x=>[x[1],x[2]]));el[m[1]]=elem(m[1],attrs)}
@@ -22,5 +32,5 @@ function frames(n){for(let i=0;i<n;i++){const cb=queue.shift();if(cb)cb(clock+=1
 frames(1);assert(calls>0);el.hair.onclick();frames(1);assert(el.hair.textContent.includes('Side sweep'));const ptr=(type,x,y)=>events['avatar:'+type]({pointerId:1,clientX:x,clientY:y});
 ptr('pointerdown',180,230);ptr('pointermove',250,230);frames(8);assert(Math.abs(uniforms.wobble[0])>.0001);ptr('pointerup',250,230);frames(180);assert(Math.abs(uniforms.wobble[0])<.001);
 el.resetView.onclick();frames(120);el.grab.onclick();ptr('pointerdown',195,190);ptr('pointermove',220,198);frames(15);assert(Math.hypot(...uniforms.grabDelta)>.005);ptr('pointerup',220,198);frames(180);assert(Math.hypot(...uniforms.grabDelta)<.001);
-el.motion.onclick();frames(30);assert(uniforms.motion[0]>0);assert(Math.hypot(...uniforms.wobble)>.0001);el.motion.onclick();frames(24);assert(uniforms.motion[1]>0);el.motion.onclick();frames(180);assert(Math.hypot(...uniforms.wobble)<.001);
+el.motion.onclick();frames(30);assert(uniforms.motion[0]>0);assert(uniforms.elbowAngle>0);assert(Math.hypot(...uniforms.wobble)>.0001);el.motion.onclick();frames(24);assert(uniforms.motion[1]>0);assert(uniforms.elbowAngle>0);el.motion.onclick();frames(180);assert(Math.hypot(...uniforms.wobble)<.001);
 console.log('PASS interactions: rotation impulse, grab return, curl/squat and exercise jiggle, spring settles');
