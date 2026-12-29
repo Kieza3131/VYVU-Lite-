@@ -10,7 +10,7 @@
 </style>
 </head>
 <body><main>
-<header><strong>VYVU</strong><small>BODY STUDIO · LITE 0.2</small></header>
+<header><strong>VYVU</strong><small>BODY STUDIO · LITE 0.3</small></header>
 <section class="panel summary" aria-label="Body composition">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
@@ -20,7 +20,7 @@
 <section class="panel stage">
 <div class="stage-head"><span>3D AVATAR</span><div class="seg" aria-label="Body frame"><button data-frame="male" aria-pressed="true">Male</button><button data-frame="female" aria-pressed="false">Female</button></div></div>
 <div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate and pinch to zoom"></canvas><div class="view-tools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div class="view-status" id="viewstatus">Drag to rotate · pinch to zoom</div></div>
-<div class="stage-footer" aria-label="Body build presets"><button data-preset="slim">Slim</button><button data-preset="balanced" aria-pressed="true">Balanced</button><button data-preset="muscular">Muscular</button><button data-preset="fuller">Fuller</button></div><div class="stage-footer" aria-label="Interaction"><button id="rotate" aria-pressed="true">Rotate</button><button id="grab" aria-pressed="false">Grab</button><button id="motion" aria-pressed="false">Rest</button></div><div class="stage-footer" aria-label="Physics"><div class="slider"><label for="rotationJiggle">Rotation jiggle <output id="rotationJiggleValue"></output></label><input id="rotationJiggle" type="range" min="0" max="300" value="100"></div><div class="slider"><label for="exerciseJiggle">Exercise jiggle <output id="exerciseJiggleValue"></output></label><input id="exerciseJiggle" type="range" min="0" max="300" value="100"></div></div><div class="stage-footer" aria-label="Exercise settings"><div class="slider"><label for="speed">Speed <output id="speedValue"></output></label><input id="speed" type="range" min="25" max="200" value="100"></div><div class="slider"><label for="load">Load <output id="loadValue"></output></label><input id="load" type="range" min="0" max="100" value="20"></div></div>
+<div class="stage-footer" aria-label="Body build presets"><button data-preset="slim">Slim</button><button data-preset="skinny">Skinny</button><button data-preset="balanced" aria-pressed="true">Balanced</button><button data-preset="muscular">Bodybuilder</button><button data-preset="power">Power build</button><button data-preset="fuller">Fuller</button></div><div class="stage-footer" aria-label="Interaction"><button id="rotate" aria-pressed="true">Rotate</button><button id="grab" aria-pressed="false">Grab</button><button id="hair" aria-label="Cycle hairstyle">Hair: Crop</button><button id="motion" aria-pressed="false">Rest</button></div><div class="stage-footer" aria-label="Physics"><div class="slider"><label for="rotationJiggle">Rotation jiggle <output id="rotationJiggleValue"></output></label><input id="rotationJiggle" type="range" min="0" max="300" value="100"></div><div class="slider"><label for="exerciseJiggle">Exercise jiggle <output id="exerciseJiggleValue"></output></label><input id="exerciseJiggle" type="range" min="0" max="300" value="100"></div></div><div class="stage-footer" aria-label="Exercise settings"><div class="slider"><label for="speed">Speed <output id="speedValue"></output></label><input id="speed" type="range" min="25" max="200" value="100"></div><div class="slider"><label for="load">Load <output id="loadValue"></output></label><input id="load" type="range" min="0" max="100" value="20"></div></div>
 </section>
 <section class="panel controls"><div class="section-title"><h1>Body laboratory</h1><button id="reset" class="reset">Reset</button></div>
 <h2>Composition</h2><div class="sliders"><div class="slider"><label for="height">Height <output id="heightValue"></output></label><input id="height" type="range" min="145" max="205" value="174" step="1"></div><div class="slider"><label for="bone">Bone mass <output id="boneValue"></output></label><input id="bone" type="range" min="3" max="18" value="9" step="0.5"></div><div class="slider"><label for="muscle">Muscle mass <output id="muscleValue"></output></label><input id="muscle" type="range" min="8" max="80" value="32" step="0.5"></div><div class="slider"><label for="fatMass">Fat mass <output id="fatMassValue"></output></label><input id="fatMass" type="range" min="3" max="100" value="14" step="0.5"></div></div><h2>Fat distribution</h2><div class="sliders"><div class="slider"><label for="abdomen">Abdomen <output id="abdomenValue"></output></label><input id="abdomen" type="range" min="-100" max="100" value="0" step="1"></div><div class="slider"><label for="chest">Chest <output id="chestValue"></output></label><input id="chest" type="range" min="-100" max="100" value="0" step="1"></div><div class="slider"><label for="glute">Buttocks <output id="gluteValue"></output></label><input id="glute" type="range" min="-100" max="100" value="0" step="1"></div><div class="slider"><label for="thigh">Thighs <output id="thighValue"></output></label><input id="thigh" type="range" min="-100" max="100" value="0" step="1"></div><div class="slider"><label for="arm">Arms <output id="armValue"></output></label><input id="arm" type="range" min="-100" max="100" value="0" step="1"></div><div class="slider"><label for="upper">Upper / lower muscle <output id="upperValue"></output></label><input id="upper" type="range" min="-100" max="100" value="0" step="1"></div></div><h2>Projection</h2><div class="sliders"><div class="slider"><label for="breast">Chest <output id="breastValue"></output></label><input id="breast" type="range" min="-6" max="12" value="0" step="0.5"></div><div class="slider"><label for="buttock">Buttocks <output id="buttockValue"></output></label><input id="buttock" type="range" min="-6" max="12" value="0" step="0.5"></div><div class="slider"><label for="stomach">Stomach <output id="stomachValue"></output></label><input id="stomach" type="range" min="-6" max="12" value="0" step="0.5"></div></div><p class="note">Stylised proportions and estimated volume. Distribution and projection reshape tissue without changing model mass; not a body scan.</p></section></div>
@@ -30,48 +30,55 @@
    to a 1.74 m reference frame. No mesh downloads, skeleton solver or tissue physics. */
 (function(root){
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{let u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)};
-const presets={slim:{bone:7,muscle:23,fatMass:8},balanced:{bone:9,muscle:32,fatMass:14},muscular:{bone:11,muscle:53,fatMass:12},fuller:{bone:10,muscle:31,fatMass:57}};
-function params(p){let height=clamp(+p.height||174,145,205),h=height/174,sex=p.frame==='female'?1:0,bone=clamp(+p.bone||9,3,18),muscle=clamp(+p.muscle||32,8,80),fat=clamp(+p.fatMass||14,3,100),other=20*h*h,lean=bone+muscle+other,weight=fat+lean,fatPct=100*fat/weight,m=clamp((muscle/(h*h)-12)/58,0,1),target=bone/1800+muscle/1060+other/1040+fat/900;
+const presets={skinny:{bone:4,muscle:8,fatMass:3},slim:{bone:7,muscle:23,fatMass:8},balanced:{bone:9,muscle:32,fatMass:14},muscular:{bone:11,muscle:80,fatMass:8},power:{bone:13,muscle:80,fatMass:36},fuller:{bone:10,muscle:31,fatMass:57}};
+function params(p){let height=clamp(+p.height||174,145,205),h=height/174,sex=p.frame==='female'?1:0,bone=clamp(+p.bone||9,3,18),muscle=clamp(+p.muscle||32,8,80),fat=clamp(+p.fatMass||14,3,100),other=20*h*h,lean=bone+muscle+other,weight=fat+lean,fatPct=100*fat/weight,m=clamp((muscle/(h*h)-8)/72,0,1),target=bone/1800+muscle/1060+other/1040+fat/900;
 const keys=['abdomen','chest','glute','thigh','arm'],base=[.36,.14,.17,.23,.10],weights=keys.map((k,i)=>base[i]*Math.exp(clamp(+p[k]||0,-100,100)/90)),sum=weights.reduce((a,b)=>a+b,0),regional=Object.fromEntries(keys.map((k,i)=>[k,weights[i]/sum/base[i]]));
 return {height,h,sex,bone,muscle,fat,other,lean,weight,fatPct,m,target,normalized:target/(h*h*h),regional,upper:clamp(+p.upper||0,-100,100)/100,breast:clamp(+p.breast||0,-6,12),buttock:clamp(+p.buttock||0,-6,12),stomach:clamp(+p.stomach||0,-6,12)}}
 function primitives(p){
- const {m,sex,h,fat,lean}=p, size=clamp(Math.sqrt((lean/60)/(h*h*h)),.65,1.43), f=clamp(Math.sqrt(fat/(15*h*h*h)),.40,2.5), soft=clamp((f-.75)/1.65,0,1), muscle=m*(1-.55*soft), bulk=clamp(.79+.34*size,.9,1.30), fatWide=.025*f, torso=bulk+.23*muscle, fa=f*Math.sqrt(p.regional.abdomen),fc=f*Math.sqrt(p.regional.chest),fg=f*Math.sqrt(p.regional.glute),ft=f*Math.sqrt(p.regional.thigh),fr=f*Math.sqrt(p.regional.arm),mu=muscle*(1+.44*p.upper),ml=muscle*(1-.44*p.upper),frameWidth=.94+.12*Math.sqrt(p.bone/9);
+ const {m,sex,h,fat,lean}=p, size=clamp(Math.sqrt((lean/60)/(h*h*h)),.65,1.43),f=clamp(Math.sqrt(fat/(15*h*h*h)),.30,2.5),soft=clamp((f-.65)/1.75,0,1),definition=m*(1-.82*soft),muscle=m,thin=1-sm(8,24,p.muscle/(h*h)),bulk=clamp(.72+.29*size,.84,1.24)*(1-.15*thin),torso=bulk+.44*muscle,fa=Math.min(3.3,f*Math.sqrt(p.regional.abdomen)),fc=Math.min(3.3,f*Math.sqrt(p.regional.chest)),fg=Math.min(3.3,f*Math.sqrt(p.regional.glute)),ft=Math.min(3.3,f*Math.sqrt(p.regional.thigh)),fr=Math.min(3.3,f*Math.sqrt(p.regional.arm)),mu=muscle*(1+.36*p.upper),ml=muscle*(1-.36*p.upper),frameWidth=.90+.15*Math.sqrt(p.bone/9);
  let shapes=[];function ell(x,y,z,rx,ry,rz,k=.032,angle=0){let c=Math.cos(angle),s=Math.sin(angle);shapes.push([x,y,z,1/rx,1/ry,1/rz,Math.min(rx,ry,rz),k,c,s])}
  function limb(x1,y1,z1,x2,y2,z2,r,depth,k=.025){let dx=x2-x1,dy=y2-y1,angle=Math.atan2(-dx,dy),len=Math.hypot(dx,dy);ell((x1+x2)/2,(y1+y2)/2,(z1+z2)/2,r,len*.58+r*.34,depth,k,angle)}
- const shoulder=.193*(1-.115*sex)*torso*frameWidth,hip=.115*(1+.14*sex)*bulk+.008*f,waist=.132*bulk+.040*fa-.034*mu;
+ const shoulder=(.174*bulk+.079*mu)*(1-.08*sex)*frameWidth,hip=.112*(1+.14*sex)*bulk+.010*f,waist=.118*bulk+.052*fa-.019*definition+.033*mu*soft;
  // Torso, rib cage, abdomen and pelvis. Overlapping soft envelopes give a single skin.
- ell(0,1.27,-.005,.166*torso+.017*fc,.201,.091*bulk+.027*fc,.065);
- ell(0,1.392,-.006,.165*torso,.075,.077*bulk,.048);
- ell(0,1.09,.002,waist,.19,.088*bulk+.033*fa,.062);
- ell(0,.94,-.014,.155*bulk+.042*fg+.015*sex,.137,.101*bulk+.025*fg,.05);
- ell(0,1.035,.035+.023*fa+.003*p.stomach,.131*bulk+.034*fa,.145+.025*soft,Math.max(.034,.066+.055*fa+.004*p.stomach),.055);
+ ell(0,1.27,-.005,.153*torso+.018*fc,.206,.078*bulk+.034*fc+.040*mu,.065);
+ ell(0,1.392,-.006,.158*torso,.074+.020*mu,.070*bulk+.022*mu,.048);
+ ell(0,1.09,.002,waist,.19,.075*bulk+.043*fa+.023*mu*soft,.062);
+ ell(0,.94,-.014,.137*bulk+.039*fg+.017*sex,.137,.101*bulk+.025*fg,.05);
+ ell(0,1.035,.035+.023*fa+.003*p.stomach,.116*bulk+.041*fa,.139+.025*soft,Math.max(.034,.050+.055*fa+.018*mu*soft+.004*p.stomach),.055);
  for(let i of [-1,1]){
-   ell(i*.083,1.29-.014*soft,.064+.016*fc+.003*p.breast,.079*torso+.011*fc,.095+.03*soft,Math.max(.025,.035+.029*fc+.014*mu+.020*sex+.004*p.breast),.047);
+   ell(i*(.066+.043*mu),1.29-.014*soft,.055+.015*fc+.018*mu+.003*p.breast,.080*torso+.011*fc,.086+.018*mu+.03*soft,Math.max(.025,.027+.030*fc+.048*mu+.020*sex+.004*p.breast),.039+.012*soft);
+   ell(i*(.114*bulk+.018*mu),1.22,-.036,.053*bulk+.039*mu,.14,.058+.030*mu,.050);
+   if(definition>.20)ell(i*.044,1.10,.066+.024*mu,.037+.009*mu,.092,.014+.013*definition,.038);
    ell(i*.080,.910,-.065-.003*p.buttock,.090*bulk+.019*fg,.108,Math.max(.035,.058+.022*fg+.016*sex+.004*p.buttock),.047);
    // Shoulder and gently bent arm. The limb joins the torso with a broad smooth union.
-   let sx=i*shoulder,ex=i*(shoulder+.087+.009*f),wx=i*(shoulder+.141+.012*f),arm=.037*bulk+.037*mu+.015*fr;
-   ell(sx,1.369,-.006,arm*1.12,.078,arm*.99,.049);
-   limb(sx,1.34,0,ex,1.105,.008,arm*.93,arm*.96,.034);
-   ell(ex,1.10,.008,arm*.68,.048,arm*.68,.025);
-   limb(ex,1.10,.008,wx,.907,.028,arm*.66+.005*muscle,arm*.65,.026);
+   let sx=i*shoulder,ex=i*(shoulder+.075+.033*mu+.014*f),wx=i*(shoulder+.126+.04*mu+.016*f),arm=.030*bulk+.072*mu+.014*fr;
+   ell(sx,1.369,-.006,arm*1.15,.075+.018*mu,arm*1.06,.041+.013*soft);
+   limb(sx,1.34,0,ex,1.105,.008,arm*.84,arm*.93,.031+.012*soft);
+   ell(i*(shoulder+.043+.016*mu),1.212,.032+.019*mu,arm*.78,.105,arm*.90,.035);
+   ell(i*(shoulder+.043+.016*mu),1.235,-.040-.012*mu,arm*.78,.108,arm*.87,.035);
+   ell(ex,1.10,.008,arm*.52+.012,.048,arm*.54+.010,.026);
+   limb(ex,1.10,.008,wx,.907,.028,arm*.63+.005*mu,arm*.66,.026);
    ell(wx,.866,.035,.035+.004*bulk,.068,.029,.020,-i*.20);
    // Legs. A soft hip connection and small, tapered distal joints.
-   let tx=i*hip,kx=i*(hip+.017),ax=i*(hip+.025),th=.067*bulk+.022*ml+.020*ft+.008*sex,calf=.044*bulk+.011*ml+.009*ft;
-   limb(tx,.916,-.002,kx,.544,.012,th,th*.94,.047);
-   ell(kx,.543,.013,th*.59,.064,th*.59,.03);
+   let tx=i*hip,kx=i*(hip+.017),ax=i*(hip+.025),th=.055*bulk+.050*ml+.018*ft+.008*sex,calf=.033*bulk+.033*ml+.008*ft;
+   limb(tx,.916,-.002,kx,.544,.012,th,th*.94,.043);
+   ell(i*(hip+.014),.741,.041+.020*ml,th*.82,.13,th*.73,.042);
+   ell(kx,.543,.013,th*.48+.009,.062,th*.48+.009,.03);
    limb(kx,.53,.004,ax,.133,-.011,calf,calf*.92,.025);
    ell(ax,.148,-.009,calf*.56,.068,calf*.58,.02);
    ell(ax,.066,.035,.045*bulk,.052,.086*bulk,.025);
  }
- ell(0,1.454,-.002,.055*bulk,.093,.052*bulk,.03);
- ell(0,1.595,.006,.142+.005*sex,.157,.125,.034);
- ell(0,1.51,.015,.108,.088,.105,.03);
+ ell(0,1.454,-.002,.048*bulk+.022*mu,.093,.046*bulk+.014*mu,.029);
+ ell(0,1.610,-.005,.145+.003*sex,.146,.125,.024);
+ ell(0,1.552,.038,.116-.006*sex,.100,.096,.022);
+ ell(0,1.504,.048,.080-.005*sex,.056,.072,.026);
+ ell(0,1.586,.059,.106,.046,.069,.023);
  return shapes;
 }
 /* Compact surface nets: one shared vertex per crossed cell, indexed quads
    across field edges. No per-frame triangulation. */
 function build(input){
- const p=params(input),sh=primitives(p),dx=.0275,dy=.0275,dz=.0275,nx=49,ny=68,nz=39,x0=-(nx-1)*dx/2,y0=-.046,z0=-(nz-1)*dz/2;
+ const p=params(input),sh=primitives(p),dx=.0275,dy=.0275,dz=.0275,nx=57,ny=68,nz=43,x0=-(nx-1)*dx/2,y0=-.046,z0=-(nz-1)*dz/2;
  const N=nx*ny*nz,field=new Float32Array(N),ids=new Int32Array((nx-1)*(ny-1)*(nz-1)).fill(-1),pos=[],faces=[];
  function sdf(x,y,z){let D=10;for(let i=0;i<sh.length;i++){let q=sh[i],X=x-q[0],Y=y-q[1],Z=z-q[2],u=(X*q[8]+Y*q[9])*q[3],v=(-X*q[9]+Y*q[8])*q[4],w=Z*q[5],d=(Math.sqrt(u*u+v*v+w*w)-1)*q[6],k=q[7],t=Math.max(k-Math.abs(D-d),0)/k;D=Math.min(D,d)-t*t*k*.25}return D}
  const idx=(x,y,z)=>(z*ny+y)*nx+x,C=(x,y,z)=>(z*(ny-1)+y)*(nx-1)+x;
@@ -97,11 +104,12 @@ function build(input){
  const n=pos.length/3,adj=Array.from({length:n},()=>new Set());
  for(let i=0;i<faces.length;i+=3){let a=faces[i],b=faces[i+1],c=faces[i+2];adj[a].add(b).add(c);adj[b].add(a).add(c);adj[c].add(a).add(b)}
  const v=new Float32Array(pos),tmp=v.slice();for(let pass=0;pass<2;pass++){for(let j=0;j<n;j++){let k=j*3,a=adj[j];if(!a.size)continue;let x=0,y=0,z=0;for(let q of a){x+=v[q*3];y+=v[q*3+1];z+=v[q*3+2]}tmp[k]=mix(v[k],x/a.size,.27);tmp[k+1]=mix(v[k+1],y/a.size,.27);tmp[k+2]=mix(v[k+2],z/a.size,.27)}v.set(tmp)}
- function volume(scale){let sum=0;for(let i=0;i<faces.length;i+=3){let a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;sum+=v[a]*(v[b+1]*v[c+2]-v[b+2]*v[c+1])+v[a+1]*(v[b+2]*v[c]-v[b]*v[c+2])+v[a+2]*(v[b]*v[c+1]-v[b+1]*v[c])}return Math.abs(sum/6)*scale*scale}
+ function compact(y){return y<=.95?y*.71:y<=1.43?.6745+(y-.95)*.88:1.0969+(y-1.43)}
+ function volume(scale){let sum=0;for(let i=0;i<faces.length;i+=3){let a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;sum+=v[a]*(compact(v[b+1])*v[c+2]-v[b+2]*compact(v[c+1]))+compact(v[a+1])*(v[b+2]*v[c]-v[b]*v[c+2])+v[a+2]*(v[b]*compact(v[c+1])-compact(v[b+1])*v[c])}return Math.abs(sum/6)*scale*scale}
  const norm=new Float32Array(v.length);
  // Keep head and distal joints closer to their nominal size; solve the remaining
  // volume error with a bounded horizontal torso/limb correction.
- const raw=v.slice(),bodyWeight=new Float32Array(n);for(let i=0;i<n;i++){const y=raw[i*3+1];bodyWeight[i]=.30+.70*sm(.12,.32,y)*(1-sm(1.43,1.54,y))}
+ const raw=v.slice(),bodyWeight=new Float32Array(n);for(let i=0;i<n;i++){const y=raw[i*3+1];bodyWeight[i]=.10+.90*sm(.12,.32,y)*(1-sm(1.43,1.54,y))}
  function apply(s){for(let i=0;i<n;i++){let a=i*3,k=mix(1,s,bodyWeight[i]);v[a]=raw[a]*k;v[a+2]=raw[a+2]*k}}
  let lo=.28,hi=2.8;for(let i=0;i<15;i++){let mid=(lo+hi)/2;apply(mid);if(volume(1)<p.normalized)lo=mid;else hi=mid}apply((lo+hi)/2);
  let actual=volume(1)*p.h*p.h*p.h;
@@ -110,27 +118,41 @@ function build(input){
  const softness=new Float32Array(n);for(let i=0;i<n;i++){let a=i*3,y=v[a+1],x=Math.abs(v[a]),z=v[a+2];let region=y<.65?'thigh':y<.92?'thigh':x>.23&&y>.9?'arm':y>1.15?'chest':z<-.035?'glute':'abdomen';let tissue=clamp((p.fat/45)*p.regional[region],.07,1.35);softness[i]=tissue*sm(.12,.32,y)*(1-sm(1.40,1.50,y))}
  return {softness,positions:v,normals:norm,indices:new Uint16Array(faces),volume:actual,target:p.target,vertexCount:n,triangleCount:faces.length/3,scale:(lo+hi)/2,params:p}
 }
-root.VYVU_LITE={build,params,presets};
+// Lightweight detached hair shell. The head remains a closed body mesh and
+// the hair does not contribute to the estimated tissue volume.
+function hairMesh(body,style){
+ if(style==='bald')return null;
+ const scale=1+(body.scale-1)*.1,rx=.145*scale+.009,rz=.125*scale+.009,ry=.155,py=1.610,pz=-.005*scale,vertices=[],normals=[],indices=[],seg=32,rings=12;
+ function shell(cx,cy,cz,ax,ay,az,limit,sweep=0){let base=vertices.length/3;for(let j=0;j<=rings;j++)for(let i=0;i<=seg;i++){let phi=i/seg*Math.PI*2,t=j/rings*limit(phi),si=Math.sin(t),co=Math.cos(t),X=Math.sin(phi)*si,Y=co,Z=Math.cos(phi)*si,crest=sweep*Math.max(0,Y)*Math.sin(phi+.55);vertices.push(cx+ax*X+crest*.035,cy+ay*Y+crest*.03,cz+az*Z);let nx=X/ax,ny=Y/ay,nz=Z/az,l=Math.hypot(nx,ny,nz)||1;normals.push(nx/l,ny/l,nz/l)}for(let j=0;j<rings;j++)for(let i=0;i<seg;i++){let a=base+j*(seg+1)+i,b=a+seg+1;indices.push(a,b,b+1,a,b+1,a+1)}}
+ const long=style==='bob'||style==='pony',sweep=style==='swept'?1:0;
+ shell(0,py,pz,rx+(long?.014:.005),ry+(sweep?.025:.008),rz+(long?.012:.004),phi=>{let front=(1+Math.cos(phi))/2;return (long?2.50:2.13)-(long?1.26:.88)*front+sweep*.24*Math.sin(phi)*front},sweep);
+ if(style==='pony'){shell(0,1.49,-.139*scale,.057,.091,.060,()=>Math.PI);shell(.015,1.355,-.168*scale,.051,.148,.057,()=>Math.PI)}
+ return {positions:new Float32Array(vertices),normals:new Float32Array(normals),softness:new Float32Array(vertices.length/3),indices:new Uint16Array(indices)};
+}
+root.VYVU_LITE={build,params,presets,hairMesh};
 })(globalThis);
 </script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),canvas=$('avatar'),view=$('viewer'),gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false,powerPreference:'low-power'}),engine=VYVU_LITE;
+const hairStyles=['bald','crop','swept','bob','pony'],hairNames=['Bald','Crop','Side sweep','Bob','Ponytail'];let hairStyle=1,hair=null;
 let frame='male',yaw=-.19,targetYaw=-.19,zoom=1,targetZoom=1,body=null,raf=0,pending=0,lastBuild=0,lost=false,mode='rotate',exercise=0,phase=0,lastTime=0,lastYaw=-.19,lastSpin=0;
 const shapeIds=['height','bone','muscle','fatMass','abdomen','chest','glute','thigh','arm','upper','breast','buttock','stomach'], physicsIds=['rotationJiggle','exerciseJiggle','speed','load'],defaults={height:174,...engine.presets.balanced,abdomen:0,chest:0,glute:0,thigh:0,arm:0,upper:0,breast:0,buttock:0,stomach:0,rotationJiggle:100,exerciseJiggle:100,speed:100,load:20};
 const state=()=>({frame,...Object.fromEntries(shapeIds.map(id=>[id,+$(id).value]))});
 const spring=()=>({x:0,v:0});let lateral=spring(),vertical=spring(),depth=spring(),grabSpring=[spring(),spring(),spring()],grabPoint=[0,0,0],grabTarget=[0,0,0],grabRadius=.16,grabActive=false;
 function tickSpring(s,target,dt,k=106,d=12){let left=dt;while(left>0){let h=Math.min(left,1/120);s.v+=(k*(target-s.x)-d*s.v)*h;s.x+=s.v*h;left-=h}if(Math.abs(s.x-target)<.00005&&Math.abs(s.v)<.0001){s.x=target;s.v=0}return s.x}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-let program,posBuffer,normBuffer,indexBuffer,softBuffer,attrs,uni;
-function initGL(){if(!gl)return false;const vert=`attribute vec3 p;attribute vec3 n;attribute float soft;uniform vec2 rot;uniform vec2 scale;uniform float stature;uniform vec3 wobble;uniform vec3 grabPoint;uniform vec3 grabDelta;uniform float grabRadius;uniform vec2 motion;uniform float sideScale;varying vec3 norm;varying vec3 point;
+let program,posBuffer,normBuffer,indexBuffer,softBuffer,hairBuffers,attrs,uni;
+function initGL(){if(!gl)return false;const vert=`attribute vec3 p;attribute vec3 n;attribute float soft;uniform vec2 rot;uniform vec2 scale;uniform float stature;uniform vec3 wobble;uniform vec3 grabPoint;uniform vec3 grabDelta;uniform float grabRadius;uniform vec2 motion;uniform float sideScale;uniform mediump float hairMaterial;varying mediump vec3 norm;varying mediump vec3 point;
 void main(){vec3 v=p;float arm=smoothstep(.21,.30,abs(p.x)/sideScale)*smoothstep(.76,.9,p.y)*(1.-smoothstep(1.13,1.22,p.y));float curl=motion.x*1.95*arm;float ey=1.10,ez=.008*sideScale;vec2 fore=vec2(p.y-ey,p.z-ez);v.y=ey+fore.x*cos(curl)+fore.y*sin(curl);v.z=ez-fore.x*sin(curl)+fore.y*cos(curl);float squat=motion.y;float hip=smoothstep(.12,.84,p.y);v.y-=.22*squat*hip;v.z+=.12*squat*exp(-pow((p.y-.55)/.20,2.))-.085*squat*hip;
 float wave=.65+.35*cos(p.y*9.+abs(p.x)*5.);v+=wobble*soft*wave;
-float g=1.-smoothstep(0.,grabRadius,length(p-grabPoint));v+=grabDelta*g*(.15+.85*min(soft,1.));vec3 q=vec3(v.x*rot.x-v.z*rot.y,v.y,v.x*rot.y+v.z*rot.x);q=q*stature-vec3(0.,.88,0.);norm=vec3(n.x*rot.x-n.z*rot.y,n.y,n.x*rot.y+n.z*rot.x);point=q;gl_Position=vec4(q.x*scale.x,q.y*scale.y,-q.z*.65,1.0);}`;
-const frag='precision mediump float; varying vec3 norm;varying vec3 point;void main(){vec3 N=normalize(norm);vec3 L=normalize(vec3(-.42,.78,.76));float key=max(0.,dot(N,L));float fill=max(0.,dot(N,normalize(vec3(.7,.16,-.38))));float rim=pow(1.-max(0.,N.z),2.4);vec3 base=vec3(.68,.76,.65);vec3 color=base*(.38+key*.68+fill*.12)+vec3(.18,.22,.17)*rim*.24;gl_FragColor=vec4(color,1.);}';
+float g=(1.-hairMaterial)*(1.-smoothstep(0.,grabRadius,length(p-grabPoint)));v+=grabDelta*g*(.15+.85*min(soft,1.));float yy=v.y<=.95?v.y*.71:v.y<=1.43?.6745+(v.y-.95)*.88:1.0969+(v.y-1.43);vec3 q=vec3(v.x*rot.x-v.z*rot.y,yy,v.x*rot.y+v.z*rot.x);q=q*stature-vec3(0.,.73,0.);norm=vec3(n.x*rot.x-n.z*rot.y,n.y/(v.y<=.95?.71:v.y<=1.43?.88:1.),n.x*rot.y+n.z*rot.x);point=q;gl_Position=vec4(q.x*scale.x,q.y*scale.y,-q.z*.65,1.0);}`;
+const frag='precision mediump float; varying mediump vec3 norm;varying mediump vec3 point;uniform mediump float hairMaterial;void main(){vec3 N=normalize(norm);vec3 L=normalize(vec3(-.42,.78,.76));float key=max(0.,dot(N,L));float fill=max(0.,dot(N,normalize(vec3(.7,.16,-.38))));float rim=pow(1.-max(0.,N.z),2.4);vec3 base=mix(vec3(.68,.76,.65),vec3(.16,.19,.16),hairMaterial);vec3 color=base*(.38+key*.68+fill*.12)+vec3(.18,.22,.17)*rim*.24;gl_FragColor=vec4(color,1.);}';
 function shader(type,s){let h=gl.createShader(type);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));return h}
-program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));attrs={p:gl.getAttribLocation(program,'p'),n:gl.getAttribLocation(program,'n'),soft:gl.getAttribLocation(program,'soft')};uni={rot:gl.getUniformLocation(program,'rot'),scale:gl.getUniformLocation(program,'scale'),stature:gl.getUniformLocation(program,'stature'),wobble:gl.getUniformLocation(program,'wobble'),grabPoint:gl.getUniformLocation(program,'grabPoint'),grabDelta:gl.getUniformLocation(program,'grabDelta'),grabRadius:gl.getUniformLocation(program,'grabRadius'),motion:gl.getUniformLocation(program,'motion'),sideScale:gl.getUniformLocation(program,'sideScale')};posBuffer=gl.createBuffer();normBuffer=gl.createBuffer();indexBuffer=gl.createBuffer();softBuffer=gl.createBuffer();gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);return true}
-function upload(){if(!gl||lost||!body)return;gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.positions,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.normals,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.softness,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,body.indices,gl.STATIC_DRAW)}
+program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));attrs={p:gl.getAttribLocation(program,'p'),n:gl.getAttribLocation(program,'n'),soft:gl.getAttribLocation(program,'soft')};uni={rot:gl.getUniformLocation(program,'rot'),scale:gl.getUniformLocation(program,'scale'),stature:gl.getUniformLocation(program,'stature'),wobble:gl.getUniformLocation(program,'wobble'),grabPoint:gl.getUniformLocation(program,'grabPoint'),grabDelta:gl.getUniformLocation(program,'grabDelta'),grabRadius:gl.getUniformLocation(program,'grabRadius'),motion:gl.getUniformLocation(program,'motion'),sideScale:gl.getUniformLocation(program,'sideScale'),hairMaterial:gl.getUniformLocation(program,'hairMaterial')};posBuffer=gl.createBuffer();normBuffer=gl.createBuffer();indexBuffer=gl.createBuffer();softBuffer=gl.createBuffer();hairBuffers={p:gl.createBuffer(),n:gl.createBuffer(),soft:gl.createBuffer(),i:gl.createBuffer()};gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);return true}
+function upload(){if(!gl||lost||!body)return;gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.positions,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.normals,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.softness,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,body.indices,gl.STATIC_DRAW);uploadHair()}
+function uploadHair(){if(!gl||lost||!body)return;hair=engine.hairMesh(body,hairStyles[hairStyle]);$('hair').textContent='Hair: '+hairNames[hairStyle];if(!hair)return;for(let [key,data] of [['p',hair.positions],['n',hair.normals],['soft',hair.softness]]){gl.bindBuffer(gl.ARRAY_BUFFER,hairBuffers[key]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,hairBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,hair.indices,gl.STATIC_DRAW)}
+$('hair').onclick=()=>{hairStyle=(hairStyle+1)%hairStyles.length;uploadHair();requestDraw()};
 function labels(){let p=engine.params(state());$('mass').textContent=p.weight.toFixed(1)+' kg';$('volume').textContent=Math.round(p.target*1000)+' L';$('lean').textContent=(100-p.fatPct).toFixed(1)+'%';$('fat').textContent=p.fatPct.toFixed(1)+'%';$('leanbar').style.width=(100-p.fatPct)+'%';$('fatbar').style.width=p.fatPct+'%';$('components').textContent='Bone '+(p.bone/p.weight*100).toFixed(1)+'% · Muscle '+(p.muscle/p.weight*100).toFixed(1)+'% · Other lean '+(p.other/p.weight*100).toFixed(1)+'%';for(let id of [...shapeIds,...physicsIds]){let el=$(id),unit=id==='load'?' kg':id==='height'?' cm':['bone','muscle','fatMass'].includes(id)?' kg':['breast','buttock','stomach'].includes(id)?' cm':'%';$(id+'Value').textContent=(+el.value>0&&+el.min<0?'+':'')+el.value+unit;el.style.setProperty('--p',100*(el.value-el.min)/(el.max-el.min)+'%')}}
 function rebuild(){pending=0;try{let t=performance.now();body=engine.build(state());lastBuild=performance.now()-t;upload();view.dataset.vertices=body.vertexCount;view.dataset.triangles=body.triangleCount;view.dataset.volumeLitres=(body.volume*1000).toFixed(2);requestDraw()}catch(e){$('viewstatus').textContent='Unable to build avatar';console.error(e)}}
 function queueBuild(){labels();if(pending)clearTimeout(pending);pending=setTimeout(rebuild,80)}
@@ -143,25 +165,25 @@ if(exercise&&mode!=='grab')phase+=dt*(exercise===1?5:4)*+$("speed").value/100;
 let rep=exercise&&mode!=='grab'?(.5-.5*Math.cos(phase)):0,drive=exercise&&mode!=='grab'?Math.cos(phase)*(.55+ +$("load").value/55):0;
 tickSpring(lateral,clamp(-spin*.0035*rj-acc*.00035*rj,-.11,.11),dt);tickSpring(vertical,clamp(drive*.022*ej,-.085,.085),dt,83,9);tickSpring(depth,clamp(-drive*.016*ej+spin*.0018*rj,-.085,.085),dt,94,10);
 for(let i=0;i<3;i++)tickSpring(grabSpring[i],grabTarget[i],dt,116,10);
-gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);let aspect=canvas.width/Math.max(1,canvas.height),sy=.80*zoom;gl.uniform2f(uni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uni.scale,sy/aspect,sy);gl.uniform1f(uni.stature,stature());gl.uniform3f(uni.wobble,lateral.x,vertical.x,depth.x);gl.uniform3fv(uni.grabPoint,grabPoint);gl.uniform3f(uni.grabDelta,grabSpring[0].x,grabSpring[1].x,grabSpring[2].x);gl.uniform1f(uni.grabRadius,grabRadius);gl.uniform2f(uni.motion,exercise===1?rep:0,exercise===2?rep:0);gl.uniform1f(uni.sideScale,body.scale);
-gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.enableVertexAttribArray(attrs.p);gl.vertexAttribPointer(attrs.p,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.enableVertexAttribArray(attrs.n);gl.vertexAttribPointer(attrs.n,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.enableVertexAttribArray(attrs.soft);gl.vertexAttribPointer(attrs.soft,1,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.drawElements(gl.TRIANGLES,body.indices.length,gl.UNSIGNED_SHORT,0);
+gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);let aspect=canvas.width/Math.max(1,canvas.height),sy=.94*zoom;gl.uniform2f(uni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uni.scale,sy/aspect,sy);gl.uniform1f(uni.stature,stature());gl.uniform3f(uni.wobble,lateral.x,vertical.x,depth.x);gl.uniform3fv(uni.grabPoint,grabPoint);gl.uniform3f(uni.grabDelta,grabSpring[0].x,grabSpring[1].x,grabSpring[2].x);gl.uniform1f(uni.grabRadius,grabRadius);gl.uniform2f(uni.motion,exercise===1?rep:0,exercise===2?rep:0);gl.uniform1f(uni.sideScale,body.scale);
+gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.enableVertexAttribArray(attrs.p);gl.vertexAttribPointer(attrs.p,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.enableVertexAttribArray(attrs.n);gl.vertexAttribPointer(attrs.n,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.enableVertexAttribArray(attrs.soft);gl.vertexAttribPointer(attrs.soft,1,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.uniform1f(uni.hairMaterial,0);gl.drawElements(gl.TRIANGLES,body.indices.length,gl.UNSIGNED_SHORT,0);if(hair){gl.uniform1f(uni.hairMaterial,1);for(let [key,size] of [["p",3],["n",3],["soft",1]]){gl.bindBuffer(gl.ARRAY_BUFFER,hairBuffers[key]);gl.vertexAttribPointer(attrs[key],size,gl.FLOAT,false,0,0)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,hairBuffers.i);gl.drawElements(gl.TRIANGLES,hair.indices.length,gl.UNSIGNED_SHORT,0)}
 if(Math.abs(delta)>.001||Math.abs(zd)>.001||exercise&&mode!=='grab'||[lateral,vertical,depth,...grabSpring].some(s=>Math.abs(s.x)>.0001||Math.abs(s.v)>.0001)||grabActive)requestDraw();else lastTime=0}
 function setPressed(sel,value,attr){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))}
-function choosePreset(k){let p=engine.presets[k];for(let [id,v] of Object.entries(p))$(id).value=v;setPressed('[data-preset]',k,'preset');queueBuild()}
-document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;setPressed('[data-frame]',frame,'frame');queueBuild()});
+function choosePreset(k){let p=engine.presets[k];for(let id of ["abdomen","chest","glute","thigh","arm","upper","breast","buttock","stomach"])$(id).value=0;for(let [id,v] of Object.entries(p))$(id).value=v;setPressed('[data-preset]',k,'preset');queueBuild()}
+document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;hairStyle=frame==='female'?4:1;setPressed('[data-frame]',frame,'frame');queueBuild()});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>choosePreset(b.dataset.preset));
 for(let id of shapeIds){$(id).addEventListener('input',()=>{setPressed('[data-preset]','','preset');queueBuild()})}
-$('reset').onclick=()=>{frame='male';for(let [id,v] of Object.entries(defaults))$(id).value=v;setPressed('[data-frame]',frame,'frame');choosePreset('balanced');targetYaw=-.19;targetZoom=1;requestDraw()};
+$('reset').onclick=()=>{frame='male';hairStyle=1;for(let [id,v] of Object.entries(defaults))$(id).value=v;setPressed('[data-frame]',frame,'frame');choosePreset('balanced');targetYaw=-.19;targetZoom=1;requestDraw()};
 function z(v){if(mode==='grab')return;targetZoom=Math.max(.75,Math.min(2.3,v));requestDraw()}
 $('zoomIn').onclick=()=>z(targetZoom*1.16);$('zoomOut').onclick=()=>z(targetZoom/1.16);$('resetView').onclick=()=>{if(mode==='grab')return;targetYaw=-.19;targetZoom=1;requestDraw()};
 for(let id of physicsIds)$(id).addEventListener('input',()=>{labels();requestDraw()});
 function setMode(m){mode=m;grabActive=false;grabTarget=[0,0,0];$('rotate').setAttribute('aria-pressed',m==='rotate');$('grab').setAttribute('aria-pressed',m==='grab');$('viewstatus').textContent=m==='grab'?'Press and drag tissue · release to spring back':'Drag to rotate · pinch to zoom';if(m==='grab'){targetYaw=yaw;targetZoom=zoom;phase=0}requestDraw()}
 $('rotate').onclick=()=>setMode('rotate');$('grab').onclick=()=>setMode('grab');$('motion').onclick=()=>{exercise=(exercise+1)%3;phase=0;$('motion').textContent=['Rest','Bicep curl','Squat'][exercise];$('motion').setAttribute('aria-pressed',!!exercise);if(exercise)setMode('rotate');requestDraw()};
 const pointers=new Map();let oldDist=0,grabOrigin=null;function distance(){let a=[...pointers.values()];return a.length===2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0}
-function pick(x,y){if(!body)return null;const r=canvas.getBoundingClientRect(),sy=.80*zoom,st=stature(),cx=(2*(x-r.left)/r.width-1)/(sy/(r.width/r.height))/st,cy=((1-2*(y-r.top)/r.height)/sy+.88)/st,c=Math.cos(yaw),s=Math.sin(yaw),v=body.positions,f=body.indices;let best=-Infinity,hit=null;
+function pick(x,y){if(!body)return null;const r=canvas.getBoundingClientRect(),sy=.94*zoom,st=stature(),cx=(2*(x-r.left)/r.width-1)/(sy/(r.width/r.height))/st,wy=((1-2*(y-r.top)/r.height)/sy+.73)/st,cy=wy<=.6745?wy/.71:wy<=1.0969?.95+(wy-.6745)/.88:1.43+wy-1.0969,c=Math.cos(yaw),s=Math.sin(yaw),v=body.positions,f=body.indices;let best=-Infinity,hit=null;
 for(let i=0;i<f.length;i+=3){let o=[f[i]*3,f[i+1]*3,f[i+2]*3],q=o.map(a=>[v[a]*c-v[a+2]*s,v[a+1],v[a]*s+v[a+2]*c]),A=q[0],B=q[1],C=q[2],den=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);if(Math.abs(den)<1e-10)continue;let u=((B[1]-C[1])*(cx-C[0])+(C[0]-B[0])*(cy-C[1]))/den,w=((C[1]-A[1])*(cx-C[0])+(A[0]-C[0])*(cy-C[1]))/den,k=1-u-w;if(Math.min(u,w,k)<0)continue;let z=u*A[2]+w*B[2]+k*C[2];if(z>best){best=z;hit=[cx*c+z*s,cy,-cx*s+z*c]}}return hit}
 canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);oldDist=distance();if(mode==='grab'&&pointers.size===1){let hit=pick(e.clientX,e.clientY);if(hit){grabPoint=hit;grabOrigin={x:e.clientX,y:e.clientY};grabActive=true;grabRadius=.20;let c=Math.cos(yaw),s=Math.sin(yaw);grabTarget=[-.035*s,0,-.035*c];requestDraw()}}});
-canvas.addEventListener('pointermove',e=>{let old=pointers.get(e.pointerId);if(!old)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mode==='grab'){if(grabActive&&grabOrigin&&pointers.size===1){let r=canvas.getBoundingClientRect(),f=2/(r.height*.8*zoom*stature()),dx=clamp((e.clientX-grabOrigin.x)*f,-.16,.16),dy=clamp(-(e.clientY-grabOrigin.y)*f,-.16,.16),c=Math.cos(yaw),s=Math.sin(yaw);grabTarget=[dx*c-.035*s,dy,-dx*s-.035*c];requestDraw()}return}if(pointers.size===1){targetYaw+=(e.clientX-old.x)*.012;requestDraw()}else if(pointers.size===2){let d=distance();if(oldDist>0)z(targetZoom*d/oldDist);oldDist=d}});
+canvas.addEventListener('pointermove',e=>{let old=pointers.get(e.pointerId);if(!old)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mode==='grab'){if(grabActive&&grabOrigin&&pointers.size===1){let r=canvas.getBoundingClientRect(),f=2/(r.height*.94*zoom*stature()),dx=clamp((e.clientX-grabOrigin.x)*f,-.16,.16),dy=clamp(-(e.clientY-grabOrigin.y)*f,-.16,.16),c=Math.cos(yaw),s=Math.sin(yaw);grabTarget=[dx*c-.035*s,dy,-dx*s-.035*c];requestDraw()}return}if(pointers.size===1){targetYaw+=(e.clientX-old.x)*.012;requestDraw()}else if(pointers.size===2){let d=distance();if(oldDist>0)z(targetZoom*d/oldDist);oldDist=d}});
 function release(e){pointers.delete(e.pointerId);oldDist=distance();if(grabActive){grabActive=false;grabTarget=[0,0,0];grabOrigin=null;requestDraw()}}canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);canvas.addEventListener('wheel',e=>{e.preventDefault();if(mode==='rotate')z(targetZoom*Math.exp(-e.deltaY*.001))},{passive:false});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;$('viewstatus').textContent='Graphics paused'});
 canvas.addEventListener('webglcontextrestored',()=>{lost=false;initGL();upload();setMode(mode);requestDraw()});
