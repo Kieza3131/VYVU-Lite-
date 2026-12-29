@@ -83,19 +83,31 @@ ptr('pointerdown',180,230);ptr('pointermove',250,230);frames(8);assert(Math.abs(
 let rotBefore=uniforms.rot.slice(),panBefore=uniforms.panY;ptr('pointerdown',195,230);ptr('pointermove',201,170);ptr('pointerup',201,170);frames(60);assert(uniforms.panY>panBefore+.20);assert(distance(rotBefore,uniforms.rot)<.001);
 ptr('pointerdown',195,170);ptr('pointermove',189,230);ptr('pointerup',189,230);frames(60);assert(Math.abs(uniforms.panY-panBefore)<.001);assert(distance(rotBefore,uniforms.rot)<.001);
 el.resetView.onclick();frames(120);assert(Math.abs(uniforms.panY)<.001);el.grab.onclick();ptr('pointerdown',195,190);ptr('pointermove',220,198);frames(15);assert(Math.hypot(...uniforms.grabDelta)>.005);assert(Math.abs(uniforms.panY)<.001);ptr('pointerup',220,198);frames(180);assert(Math.hypot(...uniforms.grabDelta)<.001);
-el.motion.onclick();frames(30);assert(uniforms.motion[0]>0);assert(+el.viewer.dataset.pump.split(',')[0]>.01);assert(uniforms.elbowAngle>0);assert(Math.hypot(...uniforms.wobble)>.0001);el.motion.onclick();frames(24);assert(uniforms.motion[1]>0);assert(uniforms.elbowAngle>0);el.motion.onclick();frames(180);assert(Math.hypot(...uniforms.wobble)<.001);
-console.log('PASS vertical-only camera pan, fixed yaw and grab camera lock');
-console.log('PASS interactions: rotation impulse, grab return, curl/squat and exercise jiggle, spring settles');
-
-// Full mocked UI cycle: select, change load, pick up, exercise, drop, repick.
-const view=el.viewer;
-for(let type of ['dumbbells','ez','olympic']){el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,type);assert.equal(view.dataset.equipmentState,'ground');assert.equal(el.pickup.disabled,false);el.load.value=type==='dumbbells'?35:type==='ez'?32.5:100;events['load:input']();frames(2);assert(+view.dataset.equipmentTriangles>0);el.pickup.onclick();frames(100);assert.equal(view.dataset.equipmentState,'held');el.motion.onclick();frames(35);el.pickup.onclick();frames(180);assert.equal(view.dataset.equipmentState,'ground');el.pickup.onclick();frames(100);assert.equal(view.dataset.equipmentState,'held');}
-console.log('PASS actual equipment cycle and pickup/drop UI for all three types');
-
-el.equipment.onclick();frames(2);el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,'dumbbells');el.load.value=10;events['load:input']();frames(2);el.pickup.onclick();frames(120);assert.equal(view.dataset.held,'11');
-el.grab.onclick();frames(5);
-function projectedWeight(){let candidates=eqMatrices.slice(-2),o=candidates[0],m=o.m;let pts=[-.12,.12].map(x=>[m[12]+x*m[0],m[13]+x*m[1],m[14]+x*m[2]]),q=pts.sort((a,b)=>b[0]-a[0])[0];let X=(q[0]*o.rot[0]-q[2]*o.rot[1])*o.st*o.scale[0],Y=(q[1]*o.st-.73)*o.scale[1]+o.pan;return [(X+1)/2*390,(1-Y)/2*420]}
-let [gx,gy]=projectedWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+14,gy-5);frames(20);assert(view.dataset.balance.split(',').some(x=>Math.abs(+x)>.005),'grab produced balance shift');assert.equal(view.dataset.held,'11');ptr('pointerup',gx+14,gy-5);frames(150);assert(view.dataset.balance.split(',').every(x=>Math.abs(+x)<.003),'balance recovered');
-[gx,gy]=projectedWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+155,gy-50);frames(30);assert(['01','10'].includes(view.dataset.held),'one dumbbell released '+view.dataset.held);ptr('pointerup',gx+155,gy-50);frames(160);assert.equal(view.dataset.equipmentState,'held');el.pickup.onclick();frames(180);assert.equal(view.dataset.equipmentState,'ground');console.log('PASS weight ray grab, balance recovery, independent dumbbell release and final drop');
-el.rotate.onclick();el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,'ez');el.pickup.onclick();frames(120);assert.equal(view.dataset.held,'11');el.grab.onclick();frames(3);
-let obj=eqMatrices.at(-1),m=obj.m,q=[m[12]+m[0]*.48,m[13]+m[1]*.48,m[14]+m[2]*.48],X=(q[0]*obj.rot[0]-q[2]*obj.rot[1])*obj.st*obj.scale[0],Y=(q[1]*obj.st-.73)*obj.scale[1]+obj.pan;let bx=(X+1)*195,by=(1-Y)*210;ptr('pointerdown',bx,by);ptr('pointermove',bx+160,by-35);frames(26);assert(view.dataset.held!=='11','bar grip slipped');ptr('pointerup',bx+160,by-35);frames(240);assert.equal(view.dataset.equipmentState,'ground');console.log('PASS bar-side pull and sequential grip release');
+console.log('PASS vertical-only camera pan, rotation jiggle, grab recovery and camera lock');
+const e=VYVU_LITE,view=el.viewer;
+let poses=0;
+for(let frame of ['male','female'])for(let preset of ['skinny','balanced','muscular','power','fuller']){
+ let b=e.build({frame,height:174,...e.presets[preset]});
+ for(let id=1;id<e.exerciseNames.length;id++)for(let k of e.exerciseGear[id]){let spec=e.equipmentSpec(e.equipmentTypes[k],40);e.equipmentMesh(spec,b.rig.grip[0]*2,b.rig.hand);
+ for(let p of [0,.5,1])for(let drag of [[0,0,0],[.35,-.4,0],[-.35,0,.2]]){
+ let r=e.balanceResponse(b,spec,drag,1,100,id);assert.equal(r.release,false);let f=e.exerciseFrame(b,id,p,r.targets),arms=e.exerciseArms(b,spec,id,p,f,drag,0);
+ assert(f.M.every(Number.isFinite));for(let leg of f.legs){assert(leg.upper.every(Number.isFinite)&&leg.lower.every(Number.isFinite));assert(Math.abs(distance(leg.hip,leg.knee)-distance(b.rig.leg.hip,b.rig.leg.knee))<1e-5)}
+ for(let a of arms){let S=e.transform(a.pose.upper,b.rig.shoulder),E=e.transform(a.pose.upper,b.rig.elbow),W=e.transform(a.pose.fore,b.rig.wrist);
+ assert(S.every(Number.isFinite)&&E.every(Number.isFinite)&&W.every(Number.isFinite));assert(Math.abs(distance(S,E)-distance(b.rig.shoulder,b.rig.elbow))<1e-5);assert(Math.abs(distance(E,W)-distance(b.rig.elbow,b.rig.wrist))<1e-5)}poses++;
+ }
+ let right=e.balanceResponse(b,spec,[.6,0,0],1,100,id),left=e.balanceResponse(b,spec,[-.6,0,0],-1,100,id),down=e.balanceResponse(b,spec,[0,-.65,0],1,100,id);
+ assert(right.targets[0]>0&&left.targets[0]<0); if(![5,7].includes(id)){assert(right.footLift>.05);assert(down.targets[1]>.3&&down.targets[2]>.1);let f=e.exerciseFrame(b,id,.3,right.targets);assert(f.legs[1].ankle[1]>f.legs[0].ankle[1]+.03)}else assert.equal(right.footLift,0);
+ assert(e.balanceResponse(b,spec,[.65,-.65,.5],1,0,id).release);
+ }
+}
+console.log('PASS',poses,'articulated exercise / body build / gear / force combinations');
+assert.equal(el.motion.disabled,true);el.motion.onclick();frames(5);assert.notEqual(view.dataset.playing,'true');
+for(let id=1;id<e.exerciseNames.length;id++){
+ el['ex'+id].onclick();frames(2);assert.equal(view.dataset.exercise,e.exerciseNames[id]);assert.equal(el.pickup.disabled,true);el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,e.equipmentTypes[e.exerciseGear[id][0]]);assert.equal(el.motion.disabled,true);el.motion.onclick();frames(3);assert.equal(view.dataset.playing,'false');el.pickup.onclick();frames(120);assert.equal(view.dataset.equipmentState,'held');assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'false');assert.equal(el.motion.disabled,false);el.motion.onclick();frames(35);assert.equal(view.dataset.playing,'true');assert(+view.dataset.phase>.2);el.motion.onclick();frames(15);let phase=view.dataset.phase;frames(15);assert.equal(view.dataset.phase,phase);el.pickup.onclick();frames(240);assert.equal(view.dataset.equipmentState,'ground');assert.equal(el.motion.disabled,true);el.pickup.onclick();frames(3);assert.equal(el.pickup.textContent,'Pick up');
+}
+console.log('PASS exercise -> gear -> pickup -> begin/pause -> drop -> restage workflow for all eight exercises');
+el.ex1.onclick();el.equipment.onclick();frames(5);el.load.value=10;events['load:input']();frames(5);el.pickup.onclick();frames(120);assert.equal(view.dataset.held,'11');el.tolerance.value=100;events['tolerance:input']();el.grab.onclick();frames(3);
+function projectWeight(){let o=eqMatrices.at(-2),m=o.m;let q=[m[12]+m[0]*.10,m[13]+m[1]*.10,m[14]+m[2]*.10];return [(1+(q[0]*o.rot[0]-q[2]*o.rot[1])*o.st*o.scale[0])*195,(1-((q[1]*o.st-.73)*o.scale[1]+o.pan))*210]}
+let [gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+120,gy+95);frames(60);assert.equal(view.dataset.held,'11');assert(view.dataset.balance.split(',').some(x=>Math.abs(+x)>.03),'drag creates balance response');assert(+view.dataset.footLift>.03);ptr('pointerup',gx+120,gy+95);frames(240);assert(view.dataset.balance.split(',').every(x=>Math.abs(+x)<.003));assert(+view.dataset.footLift<.002);
+el.tolerance.value=0;events['tolerance:input']();frames(3);[gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+130,gy+95);frames(45);assert.notEqual(view.dataset.held,'11');ptr('pointerup',gx+130,gy+95);frames(100);
+console.log('PASS pointer-driven body response, recovery, maximum grip lock and minimum-tolerance release');
