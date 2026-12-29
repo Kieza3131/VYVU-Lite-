@@ -6,7 +6,7 @@ let cases=[];for(let frame of ['male','female']){for(let [name,p] of Object.entr
 for(let [label,p] of cases){let m=VYVU_LITE.build(p),n=m.vertexCount,e=new Map(),adj=Array.from({length:n},()=>[]),f=m.indices;for(let i=0;i<f.length;i+=3){let a=f[i],b=f[i+1],c=f[i+2];for(let [x,y] of [[a,b],[b,c],[c,a]]){let k=Math.min(x,y)*n+Math.max(x,y);e.set(k,(e.get(k)||0)+1);adj[x].push(y);adj[y].push(x)}}let seen=new Set(),components=0;for(let i=0;i<n;i++){if(seen.has(i))continue;components++;let q=[i];seen.add(i);for(let j=0;j<q.length;j++)for(let x of adj[q[j]])if(!seen.has(x)){seen.add(x);q.push(x)}}let bad=[...e.values()].filter(x=>x!==2).length,err=Math.abs(m.volume/m.target-1)*100;console.log(label,'triangles',m.triangleCount,'components',components,'irregular edges',bad,'volume error',err.toFixed(3)+'%');assert(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite)&&m.softness.every(Number.isFinite));assert.equal(components,1);assert.equal(bad,0);assert(err<1)}
 // Hair shells stay separate from composition and have a small static vertex budget.
 const comparison=Object.fromEntries(Object.entries(VYVU_LITE.presets).map(([k,p])=>[k,VYVU_LITE.build({frame:'male',height:174,...p})]));
-for(let [k,b] of Object.entries(comparison)){for(let style of ['bald','crop','swept','bob','pony']){let hair=VYVU_LITE.hairMesh(b,style);if(style==='bald'){assert.equal(hair,null);continue}assert(hair.positions.every(Number.isFinite)&&hair.normals.every(Number.isFinite));assert(hair.indices.every(i=>i<hair.positions.length/3));assert(hair.indices.length/3<2500);}}
+for(let [k,b] of Object.entries(comparison)){for(let style of ['bald','crop','swept','bob','pony','buzz','fade','quiff','part','curly','bun','long']){let hair=VYVU_LITE.hairMesh(b,style);if(style==='bald'){assert.equal(hair,null);continue}assert(hair.positions.every(Number.isFinite)&&hair.normals.every(Number.isFinite));assert(hair.indices.every(i=>i<hair.positions.length/3));assert(hair.indices.length/3<4000);}}
 function widthAt(b,low,high){let x=[];for(let i=0;i<b.positions.length;i+=3)if(b.positions[i+1]>=low&&b.positions[i+1]<=high)x.push(b.positions[i]);return Math.max(...x)-Math.min(...x)}
 let skinny=comparison.skinny,muscular=comparison.muscular,power=comparison.power;
 assert(widthAt(muscular,1.2,1.4)>widthAt(skinny,1.2,1.4)*1.4);
@@ -101,12 +101,20 @@ for(let frame of ['male','female'])for(let preset of ['skinny','balanced','muscu
  }
 }
 console.log('PASS',poses,'articulated exercise / body build / gear / force combinations');
+// Public toolbar controls -- no manual Begin step after pickup.
+el.workoutTool.onclick();frames(15);assert.equal(view.dataset.tool,'workout');
 assert.equal(el.motion.disabled,true);el.motion.onclick();frames(5);assert.notEqual(view.dataset.playing,'true');
 for(let id=1;id<e.exerciseNames.length;id++){
- el['ex'+id].onclick();frames(2);assert.equal(view.dataset.exercise,e.exerciseNames[id]);assert.equal(el.pickup.disabled,true);el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,e.equipmentTypes[e.exerciseGear[id][0]]);assert.equal(el.motion.disabled,true);el.motion.onclick();frames(3);assert.equal(view.dataset.playing,'false');el.pickup.onclick();frames(270);assert.equal(view.dataset.equipmentState,'held');assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'false');assert.equal(el.motion.disabled,false);el.motion.onclick();frames(35);assert.equal(view.dataset.playing,'true');assert(+view.dataset.phase>.2);el.motion.onclick();frames(15);let phase=view.dataset.phase;frames(15);assert.equal(view.dataset.phase,phase);el.pickup.onclick();frames(240);assert.equal(view.dataset.equipmentState,'ground');assert.equal(el.motion.disabled,true);el.pickup.onclick();frames(3);assert.equal(el.pickup.textContent,'Pick up');
+ el.exerciseCycle.onclick();frames(10);assert.equal(view.dataset.exercise,e.exerciseNames[id]);assert(e.exerciseGear[id].map(i=>e.equipmentTypes[i]).includes(view.dataset.equipmentType));assert.equal(el.motion.disabled,false);
+ el.motion.onclick();frames(320);assert.equal(view.dataset.equipmentState,'held');assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'true');assert(+view.dataset.phase>.2);
+ el.motion.onclick();frames(15);let phase=view.dataset.phase;frames(15);assert.equal(view.dataset.phase,phase);el.motion.onclick();frames(10);assert.equal(view.dataset.playing,'true');
+ el.pickup.onclick();frames(240);assert.equal(view.dataset.equipmentState,'ground');assert.equal(view.dataset.playing,'false');
 }
-console.log('PASS exercise -> gear -> pickup -> begin/pause -> drop -> restage workflow for all eight exercises');
-el.ex1.onclick();el.equipment.onclick();frames(5);el.load.value=10;events['load:input']();frames(5);el.pickup.onclick();frames(270);assert.equal(view.dataset.held,'11');el.tolerance.value=100;events['tolerance:input']();el.grab.onclick();frames(3);
+console.log('PASS workout selection, automatic pickup/play, pause/resume and drop for eight exercises');
+el.ex1.onclick();frames(5);while(view.dataset.equipmentType!=='dumbbells'){el.equipment.onclick();frames(5)}
+el.load.value=100;events['load:input']();frames(5);el.equipment.onclick();frames(5);assert.equal(+el.load.value,100);el.equipment.onclick();frames(5);assert.equal(+el.load.value,100);el.ex7.onclick();frames(5);assert.equal(view.dataset.equipmentType,'dumbbells');assert.equal(+el.load.value,100);el.ex1.onclick();frames(5);assert.equal(view.dataset.equipmentType,'dumbbells');
+el.load.value=10;events['load:input']();frames(5);el.motion.onclick();frames(280);assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'true');el.motion.onclick();frames(5);
+el.tolerance.value=100;events['tolerance:input']();el.grabPower.value=100;events['grabPower:input']();el.grab.onclick();frames(3);
 function projectWeight(){let o=eqMatrices.at(-2),m=o.m;let q=[m[12]+m[0]*.10,m[13]+m[1]*.10,m[14]+m[2]*.10];return [(1+(q[0]*o.rot[0]-q[2]*o.rot[1])*o.st*o.scale[0])*195,(1-((q[1]*o.st-.73)*o.scale[1]+o.pan))*210]}
 let [gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+120,gy+95);frames(60);assert.equal(view.dataset.held,'11');assert(view.dataset.balance.split(',').some(x=>Math.abs(+x)>.03),'drag creates balance response');assert(+view.dataset.footLift>.03);ptr('pointerup',gx+120,gy+95);frames(240);assert(view.dataset.balance.split(',').every(x=>Math.abs(+x)<.003));assert(+view.dataset.footLift<.002);
 el.tolerance.value=0;events['tolerance:input']();frames(3);[gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+130,gy+95);frames(45);assert.notEqual(view.dataset.held,'11');ptr('pointerup',gx+130,gy+95);frames(100);
@@ -130,3 +138,17 @@ for(const frame of ['male','female'])for(const preset of Object.values(e.presets
  }
 }
 console.log('PASS form landmarks plus floor pickup across 12 body presets and 4 dumbbell loads');
+// Resting hands: thumbs are forward, palms inward, both sides mirror.
+for(const frame of ['male','female'])for(const preset of Object.values(e.presets)){
+ const b=e.build({frame,height:174,...preset}),p=e.poseMatrices(b.rig,0);
+ for(const sign of [-1,1]){
+  const w=e.wristPosition(b,p,sign),g=e.gripPosition(b,p,sign,0),a=e.wristObject(g,w,p,sign,0,'neutral',{}).axis,h=e.handMesh(w,g,a,sign,'rest',0,.023,true,b.rig.hand),B=e.handBasis(w,g,a,sign,'rest',true);
+  assert(h.thumbJoints[2][2]>g[2]+.025,'resting thumb forward');assert(B.Z[0]*sign<-.8,'resting palm faces inward');
+ }
+}
+// Every tool panel has the intended number of slider inputs; no upper/lower muscle control.
+assert(!src.includes('id="upper"'));for(const [id,count] of [['panelGrab',2],['panelComposition',12],['panelAppearance',1],['panelWorkout',3],['panelPhysics',3]]){
+ const m=src.match(new RegExp('<section id="'+id+'"[\\s\\S]*?</section>'));assert(m);assert.equal((m[0].match(/type="range"/g)||[]).length,count);
+}
+for(const [id,mode] of [['rotate','view'],['grab','grab'],['compositionTool','composition'],['appearanceTool','appearance'],['workoutTool','workout'],['physicsTool','physics']]){el[id].onclick();frames(25);assert.equal(view.dataset.tool,mode);assert.equal(el[id]['aria-pressed'],true);}
+console.log('PASS neutral hands, six toolbar states and compact slider counts');
