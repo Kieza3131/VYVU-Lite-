@@ -10,7 +10,7 @@
 </style>
 </head>
 <body><main>
-<header><strong>VYVU</strong><small>BODY STUDIO · LITE 0.4</small></header>
+<header><strong>VYVU</strong><small>BODY STUDIO · LITE 0.5</small></header>
 <section class="panel summary" aria-label="Body composition">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
@@ -53,7 +53,7 @@ function primitives(p){
    ell(i*.080,.910,-.065-.003*p.buttock,.090*bulk+.019*fg,.108,Math.max(.035,.058+.022*fg+.016*sex+.004*p.buttock),.047);
    // Compact armature: keep shoulders anchored to the rib cage, but reserve
    // enough medial clearance for the forearm on heavier avatars.
-   let arm=.030*bulk+.069*mu+.014*fr,shoulderX=shoulder,elbowX=shoulder+.075+.040*mu+.024*fr,wristX=elbowX+.045+.013*mu+.010*fr;
+   let arm=.030*bulk+.069*mu+.014*fr,shoulderX=shoulder,elbowX=shoulder+.042+.051*mu+.018*fr,wristX=elbowX+.033+.020*mu+.010*fr;
    let sx=i*shoulderX,ex=i*elbowX,wx=i*wristX,sy=1.352,ey=1.103,wy=.905;
    // The side of the chest and the deltoid blend through this small shoulder
    // bridge. It stays in the torso group, so the rib cage cannot follow a curl.
@@ -83,17 +83,41 @@ function primitives(p){
  ell(0,1.552,.038,.116-.006*sex,.100,.096,.022);
  ell(0,1.504,.048,.080-.005*sex,.056,.072,.026);
  ell(0,1.586,.059,.106,.046,.069,.023);
- shapes.rig=rig;return shapes;
+ // Solve the neutral arm posture against the width of the actual torso and
+ // arm envelopes. Contact can change posture, but never links their fields.
+ function section(q,y){let a=1/(q[3]*q[3]),b=1/(q[4]*q[4]),c=q[8],s=q[9],A=a*c*c+b*s*s,B=a*s*s+b*c*c,C=(a-b)*c*s,dy=y-q[1];if(dy*dy>=B)return null;let center=q[0]+C/B*dy,half=Math.sqrt(Math.max(0,(1-dy*dy/B)*(A-C*C/B)));return [center-half,center+half]}
+ const original=shapes.map(q=>q.slice()),baseRig={shoulder:rig.shoulder.slice(),elbow:rig.elbow.slice(),wrist:rig.wrist.slice(),radius:rig.radius};
+ function rotatePoint(x,y,sx,sy,a){let c=Math.cos(a),s=Math.sin(a),dx=x-sx,dy=y-sy;return [sx+dx*c-dy*s,sy+dx*s+dy*c]}
+ function posture(angle){for(let j=0;j<shapes.length;j++){let q=shapes[j],o=original[j];if(!q[10])continue;let sign=q[10]===1?1:-1,a=angle*sign,[x,y]=rotatePoint(o[0],o[1],sign*baseRig.shoulder[0],baseRig.shoulder[1],a),c=Math.cos(a),v=Math.sin(a);q[0]=x;q[1]=y;q[8]=o[8]*c-o[9]*v;q[9]=o[9]*c+o[8]*v}
+ for(let key of ['elbow','wrist']){let q=baseRig[key],[x,y]=rotatePoint(q[0],q[1],baseRig.shoulder[0],baseRig.shoulder[1],angle);rig[key]=[x,y,q[2]]}}
+ function envelope(y){let edge=0,inner=Infinity;for(let q of shapes){let span=section(q,y);if(!span)continue;if(q[10]===0)edge=Math.max(edge,span[1]);else if(q[10]===1)inner=Math.min(inner,span[0])}return {edge,inner,gap:inner-edge}}
+ // The neutral clearance is roughly one to two grid cells. Near the armpit
+ // the intentional shoulder joint tapers into the torso rather than creating
+ // a horizontal seam.
+ let a=0;for(let step=0;step<38;step++){a=step*.022;posture(a);let valid=true;for(let y=.78;y<=1.191;y+=.012){let wanted=.048-.017*sm(1.13,1.19,y);if(envelope(y).gap<wanted){valid=false;break}}if(valid)break}
+ rig.restAbduction=a;shapes.rig=rig;shapes.envelope=envelope;return shapes;
 }
 /* Compact surface nets: one shared vertex per crossed cell, indexed quads
    across field edges. No per-frame triangulation. */
 function build(input){
- const p=params(input),sh=primitives(p),dx=.0275,dy=.0275,dz=.0275,nx=57,ny=68,nz=43,x0=-(nx-1)*dx/2,y0=-.046,z0=-(nz-1)*dz/2;
+ const p=params(input),sh=primitives(p),dx=.0275,dy=.0275,dz=.0275,nx=69,ny=68,nz=43,x0=-(nx-1)*dx/2,y0=-.046,z0=-(nz-1)*dz/2;
  const N=nx*ny*nz,field=new Float32Array(N),ids=new Int32Array((nx-1)*(ny-1)*(nz-1)).fill(-1),pos=[],faces=[];
  function primitiveDistance(q,x,y,z){let X=x-q[0],Y=y-q[1],Z=z-q[2],u=(X*q[8]+Y*q[9])*q[3],v=(-X*q[9]+Y*q[8])*q[4],w=Z*q[5];return (Math.sqrt(u*u+v*v+w*w)-1)*q[6]}
- function sdf(x,y,z){let D=10;for(let i=0;i<sh.length;i++){let q=sh[i],X=x-q[0],Y=y-q[1],Z=z-q[2],u=(X*q[8]+Y*q[9])*q[3],v=(-X*q[9]+Y*q[8])*q[4],w=Z*q[5],d=(Math.sqrt(u*u+v*v+w*w)-1)*q[6],k=q[7],t=Math.max(k-Math.abs(D-d),0)/k;D=Math.min(D,d)-t*t*k*.25}return D}
+ function smin(a,b,k){let t=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-t*t*k*.25}
+ function fields(x,y,z,out){let T=10,L=10,R=10;for(let i=0;i<sh.length;i++){let q=sh[i],d=primitiveDistance(q,x,y,z),k=q[7];if(q[10]===1)R=smin(R,d,k);else if(q[10]===2)L=smin(L,d,k);else T=smin(T,d,k)}out[0]=T;out[1]=R;out[2]=L}
+ function sdf(x,y,z,yi){fields(x,y,z,parts);let T=parts[0],R=parts[1],L=parts[2],cut=separators[yi],blend=sm(1.20,1.325,y)*.045;
+ // A narrow unmeshed contact channel is enforced at the medial arm surface.
+ // Cutting is confined to the opposing surfaces and disappears into the
+ // real shoulder attachment. The nominal ellipsoid envelopes already have
+ // clearance, so this only trims any extra smooth-union bulging.
+ if(cut&&cut.strength>0){let w=cut.strength,mid=cut.mid,half=.022;let tc=Math.abs(x)-(mid-half),rc=(mid+half)-x,lc=(mid+half)+x;T=mix(T,Math.max(T,tc),w);R=mix(R,Math.max(R,rc),w);L=mix(L,Math.max(L,lc),w)}parts[0]=T;let arm=Math.min(R,L);
+ // Below the shoulder, preserve independent solid boundaries even when the
+ // shape generator's smoothing radius would otherwise bridge an air gap.
+ return blend>.00001?smin(T,arm,blend):Math.min(T,arm)}
+ const parts=new Float32Array(3),torsoProfile=new Float32Array(ny*nz),separators=Array.from({length:ny},(_,i)=>{let y=y0+i*dy,e=sh.envelope(y);return !Number.isFinite(e.inner)||y<.68?null:{mid:(e.edge+e.inner)/2,strength:1-sm(1.185,1.255,y)}});
  const idx=(x,y,z)=>(z*ny+y)*nx+x,C=(x,y,z)=>(z*(ny-1)+y)*(nx-1)+x;
- for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)field[idx(x,y,z)]=sdf(x0+x*dx,y0+y*dy,z0+z*dz);
+ for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){let prev=10;for(let x=0;x<nx;x++){const X=x0+x*dx;field[idx(x,y,z)]=sdf(X,y0+y*dy,z0+z*dz,y);if(X>=0&&parts[0]<0)torsoProfile[z*ny+y]=X;else if(X>0&&prev<0&&parts[0]>=0)torsoProfile[z*ny+y]=X-dx*parts[0]/(parts[0]-prev);prev=parts[0]}}
+
  // Resolve ambiguous checkerboard faces before meshing to avoid four triangles
  // sharing a single edge in thin anatomical creases.
  function resolve(a,b,c,d){let A=field[a],B=field[b],C=field[c],D=field[d];if((A<0)===(D<0)&&(B<0)===(C<0)&&(A<0)!==(B<0)){let q=a;for(let j of [b,c,d])if(Math.abs(field[j])<Math.abs(field[q]))q=j;field[q]=-field[q]||.00001;return 1}return 0}
@@ -128,29 +152,41 @@ function build(input){
  for(let i=0;i<norm.length;i+=3){let m=Math.hypot(norm[i],norm[i+1],norm[i+2])||1;norm[i]/=m;norm[i+1]/=m;norm[i+2]/=m}
  const softness=new Float32Array(n),rigWeights=new Float32Array(3*n),r=sh.rig;
  function joint(q){const y=q[1],k=1+((lo+hi)/2-1)*(.10+.90*sm(.12,.32,y)*(1-sm(1.43,1.54,y)));return [q[0]*k,compact(y),q[2]*k]}
- const rig={shoulder:joint(r.shoulder),elbow:joint(r.elbow),wrist:joint(r.wrist)};
+ const rig={shoulder:joint(r.shoulder),elbow:joint(r.elbow),wrist:joint(r.wrist),restAbduction:r.restAbduction};
  const dU=r.elbow.map((x,i)=>x-r.shoulder[i]),dF=r.wrist.map((x,i)=>x-r.elbow[i]),fl=dF.reduce((a,x)=>a+x*x,0),ul=dU.reduce((a,x)=>a+x*x,0);
  for(let i=0;i<n;i++){let a=i*3,y=v[a+1],x=Math.abs(v[a]),z=v[a+2],xx=Math.abs(raw[a]),yy=raw[a+1],zz=raw[a+2],armGroup=raw[a]>=0?1:2,da=10,dt=10;
   for(let q of sh){let d=primitiveDistance(q,raw[a],yy,zz);if(q[10]===armGroup)da=Math.min(da,d);else dt=Math.min(dt,d)}
   // Geodesic-like separation from the torso based on the same labelled
   // implicit fields that formed the mesh. Only shoulder seam vertices blend.
-  let influence=sm(-.026,.040,dt-da)*sm(.044,.095,xx)*sm(.72,.77,yy)*(1-sm(1.405,1.48,yy));
+  let influence=sm(-.026,.040,dt-da)*sm(.044,.095,xx)*sm(.64,.72,yy)*(1-sm(1.405,1.48,yy));if(yy<1.20)influence=da<dt?1:0;
   let q=[xx,yy,zz],tF=q.reduce((sum,x,j)=>sum+(x-r.elbow[j])*dF[j],0)/fl,tU=q.reduce((sum,x,j)=>sum+(x-r.shoulder[j])*dU[j],0)/ul;
   let blend=sm(-.29,.34,tF),fore=influence*blend,upper=influence*(1-blend);
   rigWeights[a]=upper;rigWeights[a+1]=fore;rigWeights[a+2]=upper*sm(.1,.4,tU)*(1-sm(.69,.95,tU))*sm(-.015,.035,zz)*p.m*(1-.65*clamp(p.fat/65,0,1));
   let region=y<.92?'thigh':influence>.45?'arm':y>1.15?'chest':z<-.035?'glute':'abdomen';let tissue=clamp((p.fat/45)*p.regional[region],.07,1.35);softness[i]=tissue*sm(.12,.32,y)*(1-sm(1.40,1.50,y));
  }
 
- return {rig,rigWeights,softness,positions:v,normals:norm,indices:new Uint16Array(faces),volume:actual,target:p.target,vertexCount:n,triangleCount:faces.length/3,scale:(lo+hi)/2,params:p}
+ const contactBins=new Map();for(let i=0;i<n;i++){let j=i*3;if(v[j]<0||rigWeights[j]+rigWeights[j+1]<.75||raw[j+1]>1.20)continue;const key=Math.floor(raw[j+1]/.044)+":"+Math.floor(v[j+2]/.038),prev=contactBins.get(key);if(prev===undefined||v[j]<v[prev*3])contactBins.set(key,i)}
+ const contactIndices=Array.from(contactBins.values()),collider={profile:torsoProfile,ny,nz,dy,dz,y0,z0,scale:(lo+hi)/2};
+ return {rig,rigWeights,softness,contactIndices,collider,positions:v,normals:norm,indices:new Uint16Array(faces),volume:actual,target:p.target,vertexCount:n,triangleCount:faces.length/3,scale:(lo+hi)/2,params:p}
 }
 // Two-bone skinning, computed once per animation frame. Column-major matrices
 // match the GPU uniforms; left arm mirrors the same rig, preserving symmetry.
 function axisMatrix(axis,angle,pivot){let l=Math.hypot(...axis)||1,[x,y,z]=axis.map(q=>q/l),c=Math.cos(angle),s=Math.sin(angle),t=1-c,M=new Float32Array([t*x*x+c,t*x*y+s*z,t*x*z-s*y,0,t*x*y-s*z,t*y*y+c,t*y*z+s*x,0,t*x*z+s*y,t*y*z-s*x,t*z*z+c,0,0,0,0,1]);for(let i=0;i<3;i++)M[12+i]=pivot[i]-M[i]*pivot[0]-M[i+4]*pivot[1]-M[i+8]*pivot[2];return M}
 function mul4(a,b){let m=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)m[c*4+r]+=a[k*4+r]*b[c*4+k];return m}
-function poseMatrices(rig,amount,squat=0){const a=clamp(amount,0,1),d=rig.wrist.map((q,i)=>q-rig.elbow[i]),u=rig.elbow.map((q,i)=>q-rig.shoulder[i]),axis=[d[1],-d[0],0],l=Math.hypot(...axis)||1,unit=axis.map(x=>x/l),angle=2.15*a+.38*squat,upper=mul4(axisMatrix([u[1],-u[0],0],.90*squat,rig.shoulder),axisMatrix([0,0,1],-.075*a,rig.shoulder)),elbow=axisMatrix(unit,angle,rig.elbow);return {upper,fore:mul4(upper,elbow),axis:unit,angle,pivot:rig.elbow}}
+function poseMatrices(rig,amount,squat=0,contact=0){const a=clamp(amount,0,1),d=rig.wrist.map((q,i)=>q-rig.elbow[i]),u=rig.elbow.map((q,i)=>q-rig.shoulder[i]),axis=[d[1],-d[0],0],l=Math.hypot(...axis)||1,unit=axis.map(x=>x/l),angle=2.15*a+.38*squat,upper=mul4(axisMatrix([u[1],-u[0],0],.90*squat,rig.shoulder),axisMatrix([0,0,1],-.075*a+contact,rig.shoulder)),elbow=axisMatrix(unit,angle,rig.elbow);return {upper,fore:mul4(upper,elbow),axis:unit,angle,pivot:rig.elbow}}
 function compactY(y){return y<=.95?y*.71:y<=1.43?.6745+(y-.95)*.88:1.0969+(y-1.43)}
 function transform(M,v){return [0,1,2].map(i=>M[i]*v[0]+M[i+4]*v[1]+M[i+8]*v[2]+M[i+12])}
 function poseVertex(b,index,amount,mat=poseMatrices(b.rig,amount)){let j=index*3,p=b.positions,n=b.normals,w=b.rigWeights,sign=p[j]<0?-1:1,q=[Math.abs(p[j]),compactY(p[j+1]),p[j+2]],bulge=.015*amount*w[j+2];q[0]+=bulge*n[j]*sign;q[2]+=bulge*n[j+2];let t=w[j]+w[j+1],partial=axisMatrix(mat.axis,mat.angle*w[j+1]/Math.max(t,1e-6),mat.pivot),posed=transform(mat.upper,transform(partial,q));return [sign*(q[0]*(1-t)+posed[0]*t),q[1]*(1-t)+posed[1]*t,q[2]*(1-t)+posed[2]*t]}
+function uncompactY(y){return y<=.6745?y/.71:y<=1.0969?.95+(y-.6745)/.88:1.43+y-1.0969}
+function torsoX(c,y,z){const rawY=uncompactY(y),k=1+(c.scale-1)*(.10+.90*sm(.12,.32,rawY)*(1-sm(1.43,1.54,rawY))),Y=(rawY-c.y0)/c.dy,Z=(z/k-c.z0)/c.dz;if(Y<0||Y>=c.ny-1||Z<0||Z>=c.nz-1)return 0;let a=Math.floor(Y),b=Math.floor(Z),u=Y-a,v=Z-b,P=c.profile;return k*mix(mix(P[b*c.ny+a],P[b*c.ny+a+1],u),mix(P[(b+1)*c.ny+a],P[(b+1)*c.ny+a+1],u),v)}
+// Sparse contact samples are reused across frames; never remesh or weld skin
+// in response to collision. An outward shoulder rotation resolves contact.
+function contactDepth(body,amount,squat,mat,wobble=[0,0,0],grab=null,sideSign=1){let depth=0;for(let i of body.contactIndices){let q=poseVertex(body,i,amount,mat),j=i*3,soft=body.softness[i],rawY=body.positions[j+1],hip=sm(.12,.84,rawY);// Torso and arms share the squat root translation; query their relative pose in the rest torso frame.
+let w=.65+.35*Math.cos(rawY*9+Math.abs(body.positions[j])*5);q[0]+=sideSign*wobble[0]*soft*w;q[1]+=wobble[1]*soft*w;q[2]+=wobble[2]*soft*w;if(grab){let d=Math.hypot(sideSign*body.positions[j]-grab.point[0],rawY-grab.point[1],body.positions[j+2]-grab.point[2]),g=(1-sm(0,grab.radius,d))*(.15+.85*Math.min(soft,1));q[0]+=sideSign*grab.delta[0]*g;q[1]+=grab.delta[1]*g;q[2]+=grab.delta[2]*g}
+ // Ignore the joint itself; shoulder-connected skin is intended to meet the
+ // rib cage. Contact buffer is small enough to read as resting against fat.
+ if(q[1]>compactY(1.205))continue;let side=torsoX(body.collider,q[1],q[2]);if(side>.02)depth=Math.max(depth,side+.012-q[0])}return depth}
+function contactPose(body,amount,squat=0,wobble=[0,0,0],grab=null,sideSign=1){let base=poseMatrices(body.rig,amount,squat,0),d=contactDepth(body,amount,squat,base,wobble,grab,sideSign);if(d<=.001)return {pose:base,angle:0,depth:d};let lo=0,hi=.62;for(let i=0;i<6;i++){let a=(lo+hi)/2,mat=poseMatrices(body.rig,amount,squat,a);if(contactDepth(body,amount,squat,mat,wobble,grab,sideSign)>.001)lo=a;else hi=a}let pose=poseMatrices(body.rig,amount,squat,hi);return {pose,angle:hi,depth:contactDepth(body,amount,squat,pose,wobble,grab,sideSign)}}
 // Lightweight detached hair shell. The head remains a closed body mesh and
 // the hair does not contribute to the estimated tissue volume.
 function hairMesh(body,style){
@@ -162,7 +198,7 @@ function hairMesh(body,style){
  if(style==='pony'){shell(0,1.49,-.139*scale,.057,.091,.060,()=>Math.PI);shell(.015,1.355,-.168*scale,.051,.148,.057,()=>Math.PI)}
  return {positions:new Float32Array(vertices),normals:new Float32Array(normals),softness:new Float32Array(vertices.length/3),indices:new Uint16Array(indices)};
 }
-root.VYVU_LITE={build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform};
+root.VYVU_LITE={build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform,torsoX,contactDepth,contactPose};
 })(globalThis);
 </script>
 <script>
@@ -172,11 +208,11 @@ const hairStyles=['bald','crop','swept','bob','pony'],hairNames=['Bald','Crop','
 let frame='male',yaw=-.19,targetYaw=-.19,zoom=1,targetZoom=1,body=null,raf=0,pending=0,lastBuild=0,lost=false,mode='rotate',exercise=0,phase=0,lastTime=0,lastYaw=-.19,lastSpin=0;
 const shapeIds=['height','bone','muscle','fatMass','abdomen','chest','glute','thigh','arm','upper','breast','buttock','stomach'], physicsIds=['rotationJiggle','exerciseJiggle','speed','load'],defaults={height:174,...engine.presets.balanced,abdomen:0,chest:0,glute:0,thigh:0,arm:0,upper:0,breast:0,buttock:0,stomach:0,rotationJiggle:100,exerciseJiggle:100,speed:100,load:20};
 const state=()=>({frame,...Object.fromEntries(shapeIds.map(id=>[id,+$(id).value]))});
-const spring=()=>({x:0,v:0});let lateral=spring(),vertical=spring(),depth=spring(),grabSpring=[spring(),spring(),spring()],grabPoint=[0,0,0],grabTarget=[0,0,0],grabRadius=.16,grabActive=false;
+const spring=()=>({x:0,v:0});let lateral=spring(),vertical=spring(),depth=spring(),grabSpring=[spring(),spring(),spring()],grabPoint=[0,0,0],grabTarget=[0,0,0],grabRadius=.16,grabActive=false,contactAngle=0,contactAngleLeft=0;
 function tickSpring(s,target,dt,k=106,d=12){let left=dt;while(left>0){let h=Math.min(left,1/120);s.v+=(k*(target-s.x)-d*s.v)*h;s.x+=s.v*h;left-=h}if(Math.abs(s.x-target)<.00005&&Math.abs(s.v)<.0001){s.x=target;s.v=0}return s.x}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let program,posBuffer,normBuffer,indexBuffer,softBuffer,rigBuffer,hairBuffers,attrs,uni;
-function initGL(){if(!gl)return false;const vert=`attribute vec3 p;attribute vec3 n;attribute float soft;attribute vec3 skin;uniform mat4 upperPose;uniform vec3 elbowAxis;uniform vec3 elbowPivot;uniform float elbowAngle;uniform vec2 rot;uniform vec2 scale;uniform float stature;uniform vec3 wobble;uniform vec3 grabPoint;uniform vec3 grabDelta;uniform float grabRadius;uniform vec2 motion;uniform float sideScale;uniform mediump float hairMaterial;varying mediump vec3 norm;varying mediump vec3 point;
+function initGL(){if(!gl)return false;const vert=`attribute vec3 p;attribute vec3 n;attribute float soft;attribute vec3 skin;uniform mat4 upperPose;uniform mat4 upperPoseLeft;uniform vec3 elbowAxis;uniform vec3 elbowPivot;uniform float elbowAngle;uniform vec2 rot;uniform vec2 scale;uniform float stature;uniform vec3 wobble;uniform vec3 grabPoint;uniform vec3 grabDelta;uniform float grabRadius;uniform vec2 motion;uniform float sideScale;uniform mediump float hairMaterial;varying mediump vec3 norm;varying mediump vec3 point;
 vec3 rotateAxis(vec3 v,vec3 axis,float angle){float c=cos(angle),s=sin(angle);return v*c+cross(axis,v)*s+axis*dot(axis,v)*(1.-c);}
 float shapeY(float y){return y<=.95?y*.71:y<=1.43?.6745+(y-.95)*.88:1.0969+(y-1.43);}
 void main(){vec3 v=p;float squat=motion.y;float hip=smoothstep(.12,.84,p.y);
@@ -184,17 +220,17 @@ float wave=.65+.35*cos(p.y*9.+abs(p.x)*5.);v+=wobble*soft*wave;
 float g=(1.-hairMaterial)*(1.-smoothstep(0.,grabRadius,length(p-grabPoint)));v+=grabDelta*g*(.15+.85*min(soft,1.));float yy=v.y<=.95?v.y*.71:v.y<=1.43?.6745+(v.y-.95)*.88:1.0969+(v.y-1.43);
 float side=p.x<0.?-1.:1.;vec3 skinPos=vec3(v.x*side,yy,v.z),localN=normalize(vec3(n.x*side,n.y/(v.y<=.95?.71:v.y<=1.43?.88:1.),n.z));
 skinPos.xz+=localN.xz*skin.z*motion.x*.015;
-float total=skin.x+skin.y;float bend=elbowAngle*skin.y/max(total,.00001);vec3 bent=elbowPivot+rotateAxis(skinPos-elbowPivot,elbowAxis,bend);vec3 jn=rotateAxis(localN,elbowAxis,bend);skinPos=mix(skinPos,(upperPose*vec4(bent,1.)).xyz,total);localN=normalize(mix(localN,(upperPose*vec4(jn,0.)).xyz,total));
+float total=skin.x+skin.y;float bend=elbowAngle*skin.y/max(total,.00001);vec3 bent=elbowPivot+rotateAxis(skinPos-elbowPivot,elbowAxis,bend);vec3 jn=rotateAxis(localN,elbowAxis,bend);vec3 armPos,armNorm;if(side<0.){armPos=(upperPoseLeft*vec4(bent,1.)).xyz;armNorm=(upperPoseLeft*vec4(jn,0.)).xyz;}else{armPos=(upperPose*vec4(bent,1.)).xyz;armNorm=(upperPose*vec4(jn,0.)).xyz;}skinPos=mix(skinPos,armPos,total);localN=normalize(mix(localN,armNorm,total));
 skinPos.y+=shapeY(p.y-.22*squat*hip)-shapeY(p.y);skinPos.z+=.12*squat*exp(-pow((p.y-.55)/.20,2.))-.085*squat*hip;
 v=vec3(skinPos.x*side,skinPos.y,skinPos.z);vec3 q=vec3(v.x*rot.x-v.z*rot.y,v.y,v.x*rot.y+v.z*rot.x);q=q*stature-vec3(0.,.73,0.);localN.x*=side;norm=vec3(localN.x*rot.x-localN.z*rot.y,localN.y,localN.x*rot.y+localN.z*rot.x);point=q;gl_Position=vec4(q.x*scale.x,q.y*scale.y,-q.z*.65,1.0);}`;
 const frag='precision mediump float; varying mediump vec3 norm;varying mediump vec3 point;uniform mediump float hairMaterial;void main(){vec3 N=normalize(norm);vec3 L=normalize(vec3(-.42,.78,.76));float key=max(0.,dot(N,L));float fill=max(0.,dot(N,normalize(vec3(.7,.16,-.38))));float rim=pow(1.-max(0.,N.z),2.4);vec3 base=mix(vec3(.68,.76,.65),vec3(.16,.19,.16),hairMaterial);vec3 color=base*(.38+key*.68+fill*.12)+vec3(.18,.22,.17)*rim*.24;gl_FragColor=vec4(color,1.);}';
 function shader(type,s){let h=gl.createShader(type);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));return h}
-program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));attrs={p:gl.getAttribLocation(program,'p'),n:gl.getAttribLocation(program,'n'),soft:gl.getAttribLocation(program,'soft'),skin:gl.getAttribLocation(program,'skin')};uni={rot:gl.getUniformLocation(program,'rot'),scale:gl.getUniformLocation(program,'scale'),stature:gl.getUniformLocation(program,'stature'),wobble:gl.getUniformLocation(program,'wobble'),grabPoint:gl.getUniformLocation(program,'grabPoint'),grabDelta:gl.getUniformLocation(program,'grabDelta'),grabRadius:gl.getUniformLocation(program,'grabRadius'),motion:gl.getUniformLocation(program,'motion'),sideScale:gl.getUniformLocation(program,'sideScale'),hairMaterial:gl.getUniformLocation(program,'hairMaterial'),upperPose:gl.getUniformLocation(program,'upperPose'),elbowAxis:gl.getUniformLocation(program,'elbowAxis'),elbowPivot:gl.getUniformLocation(program,'elbowPivot'),elbowAngle:gl.getUniformLocation(program,'elbowAngle')};posBuffer=gl.createBuffer();normBuffer=gl.createBuffer();indexBuffer=gl.createBuffer();softBuffer=gl.createBuffer();rigBuffer=gl.createBuffer();hairBuffers={p:gl.createBuffer(),n:gl.createBuffer(),soft:gl.createBuffer(),i:gl.createBuffer()};gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);return true}
+program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));attrs={p:gl.getAttribLocation(program,'p'),n:gl.getAttribLocation(program,'n'),soft:gl.getAttribLocation(program,'soft'),skin:gl.getAttribLocation(program,'skin')};uni={rot:gl.getUniformLocation(program,'rot'),scale:gl.getUniformLocation(program,'scale'),stature:gl.getUniformLocation(program,'stature'),wobble:gl.getUniformLocation(program,'wobble'),grabPoint:gl.getUniformLocation(program,'grabPoint'),grabDelta:gl.getUniformLocation(program,'grabDelta'),grabRadius:gl.getUniformLocation(program,'grabRadius'),motion:gl.getUniformLocation(program,'motion'),sideScale:gl.getUniformLocation(program,'sideScale'),hairMaterial:gl.getUniformLocation(program,'hairMaterial'),upperPose:gl.getUniformLocation(program,'upperPose'),upperPoseLeft:gl.getUniformLocation(program,'upperPoseLeft'),elbowAxis:gl.getUniformLocation(program,'elbowAxis'),elbowPivot:gl.getUniformLocation(program,'elbowPivot'),elbowAngle:gl.getUniformLocation(program,'elbowAngle')};posBuffer=gl.createBuffer();normBuffer=gl.createBuffer();indexBuffer=gl.createBuffer();softBuffer=gl.createBuffer();rigBuffer=gl.createBuffer();hairBuffers={p:gl.createBuffer(),n:gl.createBuffer(),soft:gl.createBuffer(),i:gl.createBuffer()};gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);return true}
 function upload(){if(!gl||lost||!body)return;gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.positions,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.normals,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.softness,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,rigBuffer);gl.bufferData(gl.ARRAY_BUFFER,body.rigWeights,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,body.indices,gl.STATIC_DRAW);uploadHair()}
 function uploadHair(){if(!gl||lost||!body)return;hair=engine.hairMesh(body,hairStyles[hairStyle]);$('hair').textContent='Hair: '+hairNames[hairStyle];if(!hair)return;for(let [key,data] of [['p',hair.positions],['n',hair.normals],['soft',hair.softness]]){gl.bindBuffer(gl.ARRAY_BUFFER,hairBuffers[key]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,hairBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,hair.indices,gl.STATIC_DRAW)}
 $('hair').onclick=()=>{hairStyle=(hairStyle+1)%hairStyles.length;uploadHair();requestDraw()};
 function labels(){let p=engine.params(state());$('mass').textContent=p.weight.toFixed(1)+' kg';$('volume').textContent=Math.round(p.target*1000)+' L';$('lean').textContent=(100-p.fatPct).toFixed(1)+'%';$('fat').textContent=p.fatPct.toFixed(1)+'%';$('leanbar').style.width=(100-p.fatPct)+'%';$('fatbar').style.width=p.fatPct+'%';$('components').textContent='Bone '+(p.bone/p.weight*100).toFixed(1)+'% · Muscle '+(p.muscle/p.weight*100).toFixed(1)+'% · Other lean '+(p.other/p.weight*100).toFixed(1)+'%';for(let id of [...shapeIds,...physicsIds]){let el=$(id),unit=id==='load'?' kg':id==='height'?' cm':['bone','muscle','fatMass'].includes(id)?' kg':['breast','buttock','stomach'].includes(id)?' cm':'%';$(id+'Value').textContent=(+el.value>0&&+el.min<0?'+':'')+el.value+unit;el.style.setProperty('--p',100*(el.value-el.min)/(el.max-el.min)+'%')}}
-function rebuild(){pending=0;try{let t=performance.now();body=engine.build(state());lastBuild=performance.now()-t;upload();view.dataset.vertices=body.vertexCount;view.dataset.triangles=body.triangleCount;view.dataset.volumeLitres=(body.volume*1000).toFixed(2);requestDraw()}catch(e){$('viewstatus').textContent='Unable to build avatar';console.error(e)}}
+function rebuild(){pending=0;try{let t=performance.now();body=engine.build(state());contactAngle=0;contactAngleLeft=0;lastBuild=performance.now()-t;upload();view.dataset.vertices=body.vertexCount;view.dataset.triangles=body.triangleCount;view.dataset.volumeLitres=(body.volume*1000).toFixed(2);requestDraw()}catch(e){$('viewstatus').textContent='Unable to build avatar';console.error(e)}}
 function queueBuild(){labels();if(pending)clearTimeout(pending);pending=setTimeout(rebuild,80)}
 function resize(){const r=view.getBoundingClientRect(),dpr=Math.min(1.6,devicePixelRatio||1);let w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}requestDraw()}
 function requestDraw(){if(!raf)raf=requestAnimationFrame(draw)}
@@ -205,9 +241,9 @@ if(exercise&&mode!=='grab')phase+=dt*(exercise===1?5:4)*+$("speed").value/100;
 let rep=exercise&&mode!=='grab'?(.5-.5*Math.cos(phase)):0,drive=exercise&&mode!=='grab'?Math.cos(phase)*(.55+ +$("load").value/55):0;
 tickSpring(lateral,clamp(-spin*.0035*rj-acc*.00035*rj,-.11,.11),dt);tickSpring(vertical,clamp(drive*.022*ej,-.085,.085),dt,83,9);tickSpring(depth,clamp(-drive*.016*ej+spin*.0018*rj,-.085,.085),dt,94,10);
 for(let i=0;i<3;i++)tickSpring(grabSpring[i],grabTarget[i],dt,116,10);
-gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);let aspect=canvas.width/Math.max(1,canvas.height),sy=.94*zoom;gl.uniform2f(uni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uni.scale,sy/aspect,sy);gl.uniform1f(uni.stature,stature());gl.uniform3f(uni.wobble,lateral.x,vertical.x,depth.x);gl.uniform3fv(uni.grabPoint,grabPoint);gl.uniform3f(uni.grabDelta,grabSpring[0].x,grabSpring[1].x,grabSpring[2].x);gl.uniform1f(uni.grabRadius,grabRadius);gl.uniform2f(uni.motion,exercise===1?rep:0,exercise===2?rep:0);gl.uniform1f(uni.sideScale,body.scale);let pose=engine.poseMatrices(body.rig,exercise===1?rep:0,exercise===2?rep:0);gl.uniformMatrix4fv(uni.upperPose,false,pose.upper);gl.uniform3fv(uni.elbowAxis,pose.axis);gl.uniform3fv(uni.elbowPivot,pose.pivot);gl.uniform1f(uni.elbowAngle,pose.angle);
+gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);let aspect=canvas.width/Math.max(1,canvas.height),sy=.94*zoom;gl.uniform2f(uni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uni.scale,sy/aspect,sy);gl.uniform1f(uni.stature,stature());gl.uniform3f(uni.wobble,lateral.x,vertical.x,depth.x);gl.uniform3fv(uni.grabPoint,grabPoint);gl.uniform3f(uni.grabDelta,grabSpring[0].x,grabSpring[1].x,grabSpring[2].x);gl.uniform1f(uni.grabRadius,grabRadius);gl.uniform2f(uni.motion,exercise===1?rep:0,exercise===2?rep:0);gl.uniform1f(uni.sideScale,body.scale);let curl=exercise===1?rep:0,squat=exercise===2?rep:0,wob=[lateral.x,vertical.x,depth.x],grab=grabActive||grabSpring.some(s=>Math.abs(s.x)>.0001)?{point:grabPoint,delta:grabSpring.map(s=>s.x),radius:grabRadius}:null,contact=engine.contactPose(body,curl,squat,wob,grab,1),contactL=engine.contactPose(body,curl,squat,wob,grab,-1);contactAngle=Math.max(contact.angle,contactAngle*Math.exp(-dt*12));contactAngleLeft=Math.max(contactL.angle,contactAngleLeft*Math.exp(-dt*12));if(contactAngle<.0005)contactAngle=0;if(contactAngleLeft<.0005)contactAngleLeft=0;view.dataset.contactAngle=contactAngle.toFixed(3);view.dataset.contactAngleLeft=contactAngleLeft.toFixed(3);let pose=engine.poseMatrices(body.rig,curl,squat,contactAngle),poseL=engine.poseMatrices(body.rig,curl,squat,contactAngleLeft);gl.uniformMatrix4fv(uni.upperPose,false,pose.upper);gl.uniformMatrix4fv(uni.upperPoseLeft,false,poseL.upper);gl.uniform3fv(uni.elbowAxis,pose.axis);gl.uniform3fv(uni.elbowPivot,pose.pivot);gl.uniform1f(uni.elbowAngle,pose.angle);
 gl.bindBuffer(gl.ARRAY_BUFFER,posBuffer);gl.enableVertexAttribArray(attrs.p);gl.vertexAttribPointer(attrs.p,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,normBuffer);gl.enableVertexAttribArray(attrs.n);gl.vertexAttribPointer(attrs.n,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,softBuffer);gl.enableVertexAttribArray(attrs.soft);gl.vertexAttribPointer(attrs.soft,1,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bindBuffer(gl.ARRAY_BUFFER,rigBuffer);gl.enableVertexAttribArray(attrs.skin);gl.vertexAttribPointer(attrs.skin,3,gl.FLOAT,false,0,0);gl.uniform1f(uni.hairMaterial,0);gl.drawElements(gl.TRIANGLES,body.indices.length,gl.UNSIGNED_SHORT,0);if(hair){gl.disableVertexAttribArray(attrs.skin);gl.vertexAttrib3f(attrs.skin,0,0,0);gl.uniform1f(uni.hairMaterial,1);for(let [key,size] of [["p",3],["n",3],["soft",1]]){gl.bindBuffer(gl.ARRAY_BUFFER,hairBuffers[key]);gl.vertexAttribPointer(attrs[key],size,gl.FLOAT,false,0,0)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,hairBuffers.i);gl.drawElements(gl.TRIANGLES,hair.indices.length,gl.UNSIGNED_SHORT,0)}
-if(Math.abs(delta)>.001||Math.abs(zd)>.001||exercise&&mode!=='grab'||[lateral,vertical,depth,...grabSpring].some(s=>Math.abs(s.x)>.0001||Math.abs(s.v)>.0001)||grabActive)requestDraw();else lastTime=0}
+if(Math.abs(delta)>.001||Math.abs(zd)>.001||exercise&&mode!=='grab'||[lateral,vertical,depth,...grabSpring].some(s=>Math.abs(s.x)>.0001||Math.abs(s.v)>.0001)||grabActive||contactAngle>contact.angle+.0005||contactAngleLeft>contactL.angle+.0005)requestDraw();else lastTime=0}
 function setPressed(sel,value,attr){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===value)))}
 function choosePreset(k){let p=engine.presets[k];for(let id of ["abdomen","chest","glute","thigh","arm","upper","breast","buttock","stomach"])$(id).value=0;for(let [id,v] of Object.entries(p))$(id).value=v;setPressed('[data-preset]',k,'preset');queueBuild()}
 document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;hairStyle=frame==='female'?4:1;setPressed('[data-frame]',frame,'frame');queueBuild()});
