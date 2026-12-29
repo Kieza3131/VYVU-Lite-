@@ -22,6 +22,19 @@ for(let frame of ['male','female'])for(let [name,p] of Object.entries(VYVU_LITE.
  assert(centralMovement<.002);assert(handWeights.reduce((a,b)=>a+b,0)/handWeights.length>.95);
  let ratios=[];for(let i=0;i<b.indices.length;i+=3){for(let j=0;j<3;j++){let u=b.indices[i+j],v=b.indices[i+(j+1)%3],l=distance(restVertices[u],restVertices[v]);if(l>.005)ratios.push(distance(endVertices[u],endVertices[v])/l)}}ratios.sort((a,b)=>a-b);let p99=ratios[Math.floor(ratios.length*.99)];assert(p99<2.1);console.log('Curl',frame,name,'99th percentile edge stretch',p99.toFixed(2),'central movement',centralMovement.toFixed(4));
 }
+// Core regression: below the anatomical axilla, exactly three connected
+// components are allowed: central body, left arm, right arm. The full
+// closed mesh is still connected through the shoulder.
+let contactCases=cases.concat(['male','female'].map(frame=>[frame+'-upper-heavy',{frame,height:145,bone:18,muscle:80,fatMass:100,arm:100,upper:100,abdomen:100,chest:100,glute:-100,thigh:-100}]));
+for(let [name,p] of contactCases){
+ let b=VYVU_LITE.build(p),n=b.vertexCount,adj=Array.from({length:n},()=>[]),cut=1.18;
+ for(let i=0;i<b.indices.length;i+=3)for(let j=0;j<3;j++){let a=b.indices[i+j],c=b.indices[i+(j+1)%3];if(b.positions[a*3+1]<cut&&b.positions[c*3+1]<cut){adj[a].push(c);adj[c].push(a)}}
+ let seen=new Set(),groups=[];for(let i=0;i<n;i++)if(!seen.has(i)&&b.positions[i*3+1]<cut){let q=[i];seen.add(i);for(let j=0;j<q.length;j++)for(let k of adj[q[j]])if(!seen.has(k)){seen.add(k);q.push(k)}let arm=q.filter(k=>b.rigWeights[k*3]+b.rigWeights[k*3+1]>.75).length;groups.push([q.length,arm]);}
+ assert.equal(groups.length,3,name+' arm clearance topology');assert.equal(groups.filter(([n,a])=>a/n>.97).length,2,name+' isolated arms');assert.equal(groups.filter(([n,a])=>a/n<.03).length,1);
+ for(let [curl,squat] of [[0,0],[.5,0],[1,0],[0,1]]){let c=VYVU_LITE.contactPose(b,curl,squat);assert(c.depth<.015,name+' residual contact '+c.depth);}
+ console.log('PASS clearance',name,'arm posture degrees',Math.round(b.rig.restAbduction*180/Math.PI));
+}
+for(let frame of ['male','female'])for(let name of ['power','fuller']){let b=VYVU_LITE.build({frame,height:174,...VYVU_LITE.presets[name]}),w=[-.11,0,0],m=VYVU_LITE.poseMatrices(b.rig,.4),before=VYVU_LITE.contactDepth(b,.4,0,m,w,null,1),after=VYVU_LITE.contactPose(b,.4,0,w,null,1),other=VYVU_LITE.contactPose(b,.4,0,w,null,-1);assert(before>.005);assert(after.depth<.015);assert(after.angle>other.angle);console.log('PASS unilateral contact',frame,name,before.toFixed(3),'->',after.depth.toFixed(3));}
 const el={},events={},uniforms={},queue=[];let calls=0,clock=0;
 function elem(id,attrs={}){return {id,dataset:{},style:{setProperty(){}},value:attrs.value||'',min:attrs.min||'',max:attrs.max||'',textContent:'',setAttribute(k,v){this[k]=v},addEventListener(k,v){events[id+':'+k]=v},getBoundingClientRect(){return {left:0,top:0,width:390,height:420}},setPointerCapture(){}}}
 for(let m of src.matchAll(/<[^>]+id="([^"]+)"[^>]*>/g)){let attrs=Object.fromEntries([...m[0].matchAll(/(value|min|max)="([^"]+)"/g)].map(x=>[x[1],x[2]]));el[m[1]]=elem(m[1],attrs)}
