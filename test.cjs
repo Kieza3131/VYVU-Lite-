@@ -152,3 +152,34 @@ assert(!src.includes('id="upper"'));for(const [id,count] of [['panelGrab',2],['p
 }
 for(const [id,mode] of [['rotate','view'],['grab','grab'],['compositionTool','composition'],['appearanceTool','appearance'],['workoutTool','workout'],['physicsTool','physics']]){el[id].onclick();frames(25);assert.equal(view.dataset.tool,mode);assert.equal(el[id]['aria-pressed'],true);}
 console.log('PASS neutral hands, six toolbar states and compact slider counts');
+// 0.14 continuous preview: stable indexed surface at each intermediate state.
+for(const frame of ['male','female']){
+ const b=e.build({frame,height:174,...e.presets.balanced}),plan=e.morphPlan(b),same=e.morphGeometry(plan,{frame,height:174,...e.presets.balanced});
+ assert(Math.max(...same.positions.map((v,i)=>Math.abs(v-b.positions[i])))<.00001);
+ let before=b.positions;for(let t of [.25,.5,.75,1]){let m=e.morphGeometry(plan,{frame,height:174+15*t,bone:9+4*t,muscle:32+48*t,fatMass:14+40*t,abdomen:80*t,chest:-40*t,glute:60*t,thigh:30*t,arm:20*t,breast:6*t,buttock:4*t,stomach:12*t});e.morphNormals(m);assert.equal(m.vertexCount,b.vertexCount);assert.equal(m.indices,b.indices);assert(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite));assert(distance(Array.from(m.positions.slice(200,230)),Array.from(before.slice(200,230)))>0);before=m.positions}
+ const final=e.build({frame,height:189,...e.presets.power,abdomen:80,stomach:12}),c=e.surfaceCorrespondence(same,final);assert.equal(c.positions.length,b.positions.length);assert(c.positions.every(Number.isFinite));
+}
+console.log('PASS continuous anatomy deformation, fixed live topology and settled surface correspondence');
+// Swept collision test: bar dragged across the entire torso at multiple heights.
+let contacts=0;
+for(const frame of ['male','female'])for(const preset of ['skinny','balanced','power','fuller']){
+ const b=e.build({frame,height:174,...e.presets[preset]}),sp=e.equipmentSpec('olympic',100);e.equipmentMesh(sp,2*e.formGripX(b,sp,4),b.rig.hand);
+ for(let id of [1,2,3,4,5,6,8])for(let progress of [0,.5,1]){
+  let F=e.loadedFrame(b,sp,id,progress),h=e.bodyHulls(b,F),arms=e.exerciseArms(b,sp,id,progress,F),R=e.exercisePoint(b,arms[0].pose,1,F.M),L=e.exercisePoint(b,arms[1].pose,-1,F.M),o=e.equipmentInstances(sp,R,L)[0],safe=e.safeEquipment(sp,null,o,h,id===4?-1:1);
+  assert(!e.equipmentContact(sp,safe,h),'resolved load penetrates hull');
+  const target={...safe,pos:[safe.pos[0],safe.pos[1],-safe.pos[2]]},pulled=e.safeEquipment(sp,safe,target,h,id===4?-1:1);assert(!e.equipmentContact(sp,pulled,h),'swept load penetrates hull');contacts++;
+ }
+}
+console.log('PASS',contacts,'body-adaptive bar collision and through-body sweep cases');
+const b14=e.build({frame:'male',height:174,...e.presets.balanced}),sp14=e.equipmentSpec('olympic',40);e.equipmentMesh(sp14,2*e.formGripX(b14,sp14,4),b14.rig.hand);
+const o14={pos:[0,1.0,-.26],angle:0,yaw:0,vy:0,vx:0,vz:-.1,spin:.4,prefer:-1,done:false},F14=e.loadedFrame(b14,sp14,4,.3),h14=e.bodyHulls(b14,F14);
+for(let i=0;i<360&&!o14.done;i++)e.physicalDrop(o14,1/60,sp14,h14,[]);
+assert(o14.done);assert(o14.pos[1]<.35);assert(Math.abs(o14.pos[2]+.26)>.05,'dropped bar settles away from initial position');
+let rack={pos:[0,.7,-.25],angle:0,yaw:0,vy:-1,vx:0,vz:0,spin:0,prefer:-1,done:false};e.physicalDrop(rack,1/60,sp14,[],[{center:[.6,.68,-.25],half:[.1,.1,.1]}]);assert(rack.rackHit);
+for(let id of [4,5]){let F=e.exerciseFrame(b14,id,.5),a=e.exerciseArms(b14,sp14,id,.5,F)[0],start=e.exercisePoint(b14,a.pose,1,F.M),limp=e.releasedArm(b14,F,1,start,1,id===5),g=e.exercisePoint(b14,limp.pose,1,F.M);assert(g.every(Number.isFinite));assert(distance(g,start)>.04)}
+console.log('PASS falling bar, rack impact and relaxed standing/bench arms');
+// Tool guide smoke test in the mocked UI.
+el.ex0.onclick();frames(70);el.rotate.onclick();frames(20);el.resetView.onclick();frames(60);el.grab.onclick();frames(20);assert.equal(el.studio.dataset.guide,'false');
+events['grabSize:pointerdown']();frames(3);assert.equal(el.studio.dataset.guide,'true');events['grabSize:pointerup']();frames(3);assert.equal(el.studio.dataset.guide,'false');ptr('pointerdown',195,190);frames(4);assert.equal(el.studio.dataset.guide,'true');ptr('pointermove',215,200);frames(6);ptr('pointerup',215,200);frames(5);assert.equal(el.studio.dataset.guide,'false');
+el.compositionTool.onclick();frames(20);el.muscle.value=65;events['muscle:input']();frames(5);assert.equal(view.dataset.morphing,'true');
+console.log('PASS grab guide visibility and live slider response');
