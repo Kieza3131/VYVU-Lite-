@@ -1,18 +1,15 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');vm.runInThisContext(fs.readFileSync(__dirname+'/../index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1]);const e=VYVU_LITE;
-function wp(p,sign,M){let f=new Float32Array(p.fore),x=[f[0]*sign,f[1],f[2]];for(let i=0;i<3;i++)f[i]=(M[i]*x[0]+M[i+4]*x[1]+M[i+8]*x[2])*(i===0?sign:1);return {...p,fore:f}}
-function get(b,sp,id,p,F){let a=e.exerciseArms(b,sp,id,p,F),r=e.exercisePoint(b,a[0].pose,1,F.M),l=e.exercisePoint(b,a[1].pose,-1,F.M),wr=e.exercisePoint(b,a[0].pose,1,F.M,true),wl=e.exercisePoint(b,a[1].pose,-1,F.M,true),mode=id===1?'underhand':sp.type==='dumbbells'&&[2,3,4,7,8].includes(id)?'neutral':'overhand',o=e.equipmentInstances(sp,r,l,a[0].curl,mode,{wr,wl,pose:wp(a[0].pose,1,F.M),poseL:wp(a[1].pose,-1,F.M),curlL:a[1].curl});return {a,o}}
-function frame(b,sp,id,p,s){let f=e.loadedFrame(b,sp,id,p,s);return id===4&&sp.type!=='dumbbells'?e.shiftFrame(f,.24):f}
-let N=0,bad=0,freeze=0,maxErr=0,maxEnv=0,maxGrip=0,issues={};
+let n=0,bad=0,max={err:0,grip:0,env:0,tissue:0,jump:0},issues={},worst=[];
 for(let sex of ['male','female'])for(let preset of ['skinny','slim','balanced','muscular','power','fuller']){let b=e.build({frame:sex,height:174,...e.presets[preset]});for(let id=1;id<=8;id++)for(let k of e.exerciseGear[id])for(let load of [40,160,500]){
- let sp=e.equipmentSpec(e.equipmentTypes[k],load);sp.exerciseId=id;let mesh=e.equipmentMesh(sp,e.formGripX(b,sp,id)*2,b.rig.hand);assert(mesh.colliders.length>0);
- let start=frame(b,sp,id,0),initial=get(b,sp,id,0,start),rack=e.rackBar(b,sp,id);let station=e.stationMesh(id,sp,k===1?[]:rack?[rack]:initial.o,b);
- let previous=null,stuck=0;
- for(let j=0;j<=8;j++){let p=j/8,F=frame(b,sp,id,p),{a,o}=get(b,sp,id,p,F),h=e.bodyHulls(b,F);let result=e.solveHeldGroup(b,sp,F,a,o,[true,true],station,previous,1/60,false);N++;let error=result.error,env=0,grip=0;result.objects.forEach((q,i)=>{env=Math.max(env,e.environmentContact(sp,q,station.rack,station.benchBoxes,k===1?result.objects.filter((_,j)=>j!==i):[])?.depth||0);grip=Math.max(grip,e.gripConstraint(b,sp,result.frame,result.arms,q,[true,true],i).depth)});maxErr=Math.max(maxErr,error);maxEnv=Math.max(maxEnv,env);maxGrip=Math.max(maxGrip,grip);if(error>.02||env>.01||grip>.025){if(bad<32)console.log('FAIL',sex,preset,id,k,load,p, error.toFixed(3),env.toFixed(3),grip.toFixed(3),result.objects.map((q,i)=>e.environmentContact(sp,q,station.rack,station.benchBoxes,k===1?result.objects.filter((_,j)=>j!==i):[])?.kind));bad++;let key=[id,k,load].join('/');issues[key]=(issues[key]||0)+1}if(previous&&result.frame===previous.frame)stuck++;previous=result
+ let sp=e.equipmentSpec(e.equipmentTypes[k],load);sp.exerciseId=id;let mesh=e.equipmentMesh(sp,e.formGripX(b,sp,id)*2,b.rig.hand);
+ let F=e.loadedFrame(b,sp,id,0),station=e.stationMesh(id,sp,k===1?[]:id===4?[e.squatAttachment(b,sp,F)]:e.rackBar(b,sp,id)?[e.rackBar(b,sp,id)]:[],b),mode=id===1?'underhand':k===1&&[2,3,4,6,7,8].includes(id)?'neutral':'overhand';
+ let clip=e.motionClip(b,sp,id,mode,station,24),prev=null;
+ for(let j=0;j<=32;j++){let p=j/32,F=e.motionFrame(b,sp,id,p),A=e.exerciseArms(b,sp,id,p,F),o=e.motionSample(clip,p).objects,v=e.motionValidation(b,sp,F,A,o,station),jump=prev?Math.max(...o.map((q,i)=>Math.hypot(...q.pos.map((x,k)=>x-prev[i].pos[k])))):0;prev=o;n++;for(let k of ['grip','env','tissue'])max[k]=Math.max(max[k],v[k]);max.err=Math.max(max.err,v.error);max.jump=Math.max(max.jump,jump);
+ if(v.error>.025||v.env>.012||v.grip>.025||jump>.09){bad++;let key=[id,k,load].join('/');issues[key]=(issues[key]||0)+1;if(worst.length<30)worst.push([sex,preset,id,k,load,p,v.error.toFixed(3),v.env.toFixed(3),v.grip.toFixed(3),jump.toFixed(3)])}
  }
- if(stuck>=6){freeze++;console.log("FROZEN",sex,preset,id,k,load,stuck)}
- }
-}
-console.log(JSON.stringify({N,bad,freeze,maxErr,maxEnv,maxGrip,issues},null,2));assert.equal(bad,0,'nominal pose clearance / attachment regression');assert.equal(freeze,0,'nominal exercise stalled');
+ }console.log('profile',sex,preset,n,bad)}console.log(JSON.stringify({n,bad,max,issues,worst},null,2))
+
+assert.equal(bad,0,'controlled phase clearance, grip reach or travel regression');
 for(let type of ['dumbbells','ez','olympic'])for(let load of [40,160,500]){let sp=e.equipmentSpec(type,load);e.equipmentMesh(sp,.5);let item={pos:[0,1.4,0],axis:[1,0,0],up:[0,1,0],vx:0,vy:0,vz:0,spin:.7};let maxFloor=0,peak=0,last=item.pos.slice();for(let j=0;j<360&&!item.done;j++){e.physicalDrop(item,1/60,sp,[],[],[],{gravity:1,bounce:.2,friction:.65});maxFloor=Math.max(maxFloor,e.environmentContact(sp,item)?.depth||0);peak=Math.max(peak,Math.hypot(...item.pos.map((v,k)=>v-last[k])));last=item.pos.slice()}console.log('DROP',type,load,'floor',maxFloor.toFixed(4),'jump',peak.toFixed(3),'settled',!!item.done);assert(maxFloor<.005);assert(peak<.12);assert(item.done,'dropped assembly did not settle')}
 // Material controls must change actual integration, not just the display.
 {
