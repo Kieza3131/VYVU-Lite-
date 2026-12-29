@@ -103,11 +103,30 @@ for(let frame of ['male','female'])for(let preset of ['skinny','balanced','muscu
 console.log('PASS',poses,'articulated exercise / body build / gear / force combinations');
 assert.equal(el.motion.disabled,true);el.motion.onclick();frames(5);assert.notEqual(view.dataset.playing,'true');
 for(let id=1;id<e.exerciseNames.length;id++){
- el['ex'+id].onclick();frames(2);assert.equal(view.dataset.exercise,e.exerciseNames[id]);assert.equal(el.pickup.disabled,true);el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,e.equipmentTypes[e.exerciseGear[id][0]]);assert.equal(el.motion.disabled,true);el.motion.onclick();frames(3);assert.equal(view.dataset.playing,'false');el.pickup.onclick();frames(120);assert.equal(view.dataset.equipmentState,'held');assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'false');assert.equal(el.motion.disabled,false);el.motion.onclick();frames(35);assert.equal(view.dataset.playing,'true');assert(+view.dataset.phase>.2);el.motion.onclick();frames(15);let phase=view.dataset.phase;frames(15);assert.equal(view.dataset.phase,phase);el.pickup.onclick();frames(240);assert.equal(view.dataset.equipmentState,'ground');assert.equal(el.motion.disabled,true);el.pickup.onclick();frames(3);assert.equal(el.pickup.textContent,'Pick up');
+ el['ex'+id].onclick();frames(2);assert.equal(view.dataset.exercise,e.exerciseNames[id]);assert.equal(el.pickup.disabled,true);el.equipment.onclick();frames(2);assert.equal(view.dataset.equipmentType,e.equipmentTypes[e.exerciseGear[id][0]]);assert.equal(el.motion.disabled,true);el.motion.onclick();frames(3);assert.equal(view.dataset.playing,'false');el.pickup.onclick();frames(270);assert.equal(view.dataset.equipmentState,'held');assert.equal(view.dataset.held,'11');assert.equal(view.dataset.playing,'false');assert.equal(el.motion.disabled,false);el.motion.onclick();frames(35);assert.equal(view.dataset.playing,'true');assert(+view.dataset.phase>.2);el.motion.onclick();frames(15);let phase=view.dataset.phase;frames(15);assert.equal(view.dataset.phase,phase);el.pickup.onclick();frames(240);assert.equal(view.dataset.equipmentState,'ground');assert.equal(el.motion.disabled,true);el.pickup.onclick();frames(3);assert.equal(el.pickup.textContent,'Pick up');
 }
 console.log('PASS exercise -> gear -> pickup -> begin/pause -> drop -> restage workflow for all eight exercises');
-el.ex1.onclick();el.equipment.onclick();frames(5);el.load.value=10;events['load:input']();frames(5);el.pickup.onclick();frames(120);assert.equal(view.dataset.held,'11');el.tolerance.value=100;events['tolerance:input']();el.grab.onclick();frames(3);
+el.ex1.onclick();el.equipment.onclick();frames(5);el.load.value=10;events['load:input']();frames(5);el.pickup.onclick();frames(270);assert.equal(view.dataset.held,'11');el.tolerance.value=100;events['tolerance:input']();el.grab.onclick();frames(3);
 function projectWeight(){let o=eqMatrices.at(-2),m=o.m;let q=[m[12]+m[0]*.10,m[13]+m[1]*.10,m[14]+m[2]*.10];return [(1+(q[0]*o.rot[0]-q[2]*o.rot[1])*o.st*o.scale[0])*195,(1-((q[1]*o.st-.73)*o.scale[1]+o.pan))*210]}
 let [gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+120,gy+95);frames(60);assert.equal(view.dataset.held,'11');assert(view.dataset.balance.split(',').some(x=>Math.abs(+x)>.03),'drag creates balance response');assert(+view.dataset.footLift>.03);ptr('pointerup',gx+120,gy+95);frames(240);assert(view.dataset.balance.split(',').every(x=>Math.abs(+x)<.003));assert(+view.dataset.footLift<.002);
 el.tolerance.value=0;events['tolerance:input']();frames(3);[gx,gy]=projectWeight();ptr('pointerdown',gx,gy);ptr('pointermove',gx+130,gy+95);frames(45);assert.notEqual(view.dataset.held,'11');ptr('pointerup',gx+130,gy+95);frames(100);
 console.log('PASS pointer-driven body response, recovery, maximum grip lock and minimum-tolerance release');
+// Form landmarks across every named build and both avatar frames.
+for(const frame of ['male','female'])for(const preset of Object.values(e.presets)){
+ const b=e.build({frame,height:174,...preset});
+ for(const id of [2,4,5]){
+  const spec=e.equipmentSpec('olympic',40);e.equipmentMesh(spec,e.formGripX(b,spec,id)*2,b.rig.hand);
+  const samples=[0,.25,.5,.75,1].map(p=>e.exerciseArms(b,spec,id,p,e.exerciseFrame(b,id,p))[0].pose);
+  const E=e.transform(samples[4].upper,b.rig.elbow),G=e.transform(samples[4].fore,b.rig.grip),S=b.rig.shoulder;
+  if(id===2)for(const pose of samples)assert(distance(e.transform(pose.upper,b.rig.elbow),E)<.006,'triceps shoulder stays fixed');
+  if(id===4)for(const pose of samples)assert(e.transform(pose.fore,b.rig.grip)[2]<-.05,'back squat bar behind shoulder');
+  if(id===5){assert(E[1]<S[1]-.06,'bench elbow tucked below shoulder line');assert(Math.hypot(G[0]-E[0],G[1]-E[1])<.012,'bench forearm vertically stacked at bottom');}
+ }
+ for(const load of [10,120,200,500]){
+  const spec=e.equipmentSpec('dumbbells',load);e.equipmentMesh(spec,0,b.rig.hand);
+  const floor=e.formFloor(b,spec),stage=e.dumbbellSetup(b,spec,5,.9);
+  for(let j=0;j<2;j++){assert(floor.points[j][1]>=spec.radius);assert(distance(e.exercisePoint(b,stage.arms[j].pose,j?-1:1,stage.frame.M),floor.points[j])<.05,'floor pickup hand reaches weight');}
+  assert.equal(e.stationMesh(1,spec,floor.points.map(pos=>({pos})),b).indices.length,0,'no dumbbell rack');
+ }
+}
+console.log('PASS form landmarks plus floor pickup across 12 body presets and 4 dumbbell loads');
