@@ -42,7 +42,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-
 .slider-row,.slider-row.two,.slider-row.one{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:550px}
 </style>
 </head>
-<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.41</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
+<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.42</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
 <div class="stats"><div class="stat"><span class="swatch" style="background:var(--lean)"></span>Fat-free <b id="lean">80%</b></div><div class="stat"><span class="swatch" style="background:var(--fat)"></span>Fat <b id="fat">20%</b></div></div><div class="stats" id="components"></div>
@@ -319,35 +319,163 @@ const idlePoses=(()=>{
  pose('High and low',[.74,-.55,.33],[.46,.59,.19],down,up,-.06,[.1,1],[-.65,1.4])
  ]})();
 function idleAction(g,mood,elapsed,random=Math.random,remaining=Infinity){
- // Reserve the release phase before a mood change, keeping the next start
- // 5–10 seconds from this one even when it falls in the following minute.
+ // Measure quiet time from release. Exclude starts that would straddle the
+ // next mood boundary, carrying the rest clock through that boundary.
  function delay(){
-  let before=clamp(remaining-4-5,0,5),after=clamp(10-remaining-.2,0,5);
+  let before=clamp(remaining-4-5,0,5),after=clamp(10-remaining-.12,0,5);
   let pick=random()*(before+after);
   return pick<before?5+pick:10-after+(pick-before)
  }
- if(g.mood!==mood){let carry=g.mood&&g.age<g.next&&g.mood!=='training';Object.assign(g,{mood,age:carry?g.age:0,next:carry?g.next:delay(),action:'',index:-1})}
+ if(!g.mood||g.mood==='training'){
+  Object.assign(g,{age:0,next:delay(),action:'',index:-1});
+  elapsed=0
+ }
+ g.mood=mood;
  g.age+=elapsed;
- if(g.age>=g.next){
+ if(g.action&&g.age>=g.duration){
+  g.lastAction=g.action;g.action='';g.index=-1;g.age=0;g.next=delay();
+ }
+ if(!g.action&&g.age>=g.next){
   let pool={happy:['pose','pose','pose','stretch','tap','scratchBack'],neutral:['look','look','fold','hips'],sad:['sigh','scratchHead','fidget','glance'],crying:['sob','shiver','sniff']}[mood];
-  let options=pool.filter(x=>x!==g.action||x==='pose');
-  g.action=options[Math.floor(random()*options.length)];g.next=delay();g.age=0;g.side=random()<.5?0:1;
+  let options=pool.filter(x=>x!==g.lastAction||x==='pose');
+  g.action=options[Math.floor(random()*options.length)];g.age=0;g.side=random()<.5?0:1;
   let ids=idlePoses.map((_,i)=>i).filter(i=>i!==g.last&&(g.action==='stretch'?!idlePoses[i][8]:idlePoses[i][8]));
   g.index=['pose','stretch'].includes(g.action)?ids[Math.floor(random()*ids.length)]:-1;
   if(g.index>=0)g.last=g.index
  }
- let t=g.age,d=g.index>=0?3.72:g.action==='fold'?3.12:2.48;
+ let t=g.age,d=g.index>=0?3.72:g.action==='fold'?3.12:2.48;g.duration=d;
  g.u=g.action?sm(0,g.index>=0?.98:.69,t)*(1-sm(d-.78,d,t)):0;
  g.flex=g.action==='pose'?sm(1.08,1.53,t)*(1-sm(2.52,2.98,t)):0;
  return g
 }
-// Shared idle-only rig targets; never feed the exercise or equipment solver.
-function idleArmTarget(body,triple,hint,side=1){let S=body.rig.shoulder,G=body.rig.grip,L=Math.hypot(...sub3(body.rig.elbow,S))+Math.hypot(...sub3(G,body.rig.elbow));let q=[S[0]+triple[0]*L,S[1]+triple[1]*L,S[2]+triple[2]*L];let clearance=body.rig.hand.palmHalf+.020;let width=torsoX(body.collider,q[1],q[2]);if(q[2]>-.04&&q[0]<width+clearance&&q[1]<S[1]+.025)q[2]=Math.max(q[2],torsoFront(body,q[1])+ clearance);return {q,hint}}
-function idleArmPose(body,goal,hint,side=1){let p=armIK(body.rig,goal,hint),d=contactDepth(body,0,0,p,[0,0,0],null,side);if(d<=.002)return p;
- let best=p,low=d,delta=goal.slice(),G=body.rig.grip;
- for(let i=0;i<6;i++){let reach=Math.min(.16,.018+i*.026),q=[goal[0]+reach,goal[1],goal[2]+reach*.45],a=armIK(body.rig,q,hint),v=contactDepth(body,0,0,a,[0,0,0],null,side);if(v<low){best=a;low=v}if(v<=.002)return a}
- // Extreme compositions can need a wider rest pose; do not push a hand through tissue.
- for(let i=1;i<=5;i++){let t=i/5,q=goal.map((v,k)=>mix(v,G[k],t));q[0]+=.05+.08*t;let a=armIK(body.rig,q,[.8,-1,.25]),v=contactDepth(body,0,0,a,[0,0,0],null,side);if(v<low){best=a;low=v}if(v<=.002)return a}return best}
+// Interpolate rotations about the anatomical pivot. Rebuild the forearm from
+// the hinge angle instead of blending wrist targets through the shoulder.
+function armDelta(from,to){
+ let R=new Float32Array(16);
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++)R[i*4+j]=to[j]*from[i]+to[4+j]*from[4+i]+to[8+j]*from[8+i];
+ return rotationAxisAngle(R)
+}
+function articulated(r,p,U,angle=p.angle){
+ return {upper:U,fore:mul4(U,axisMatrix(p.axis,angle,r.elbow)),pivot:r.elbow,axis:p.axis,angle}
+}
+function betweenArms(r,p,q,t,delta=armDelta(p.upper,q.upper)){
+ if(t<=0)return p;if(t>=1)return q;
+ return articulated(r,p,mul4(axisMatrix(delta.axis,delta.angle*t,r.shoulder),p.upper),mix(p.angle,q.angle,t))
+}
+// Twist about shoulder-to-grip, the one degree of freedom that leaves the
+// hand fixed. Limit only the excess roll, including mirrored and station lifts.
+function stableLift(r,prev,p,dt,locked){
+ if(!prev)return p;
+ let d=armDelta(prev.upper,p.upper),cap=dt*6.6;
+ if(!locked)return betweenArms(r,prev,p,Math.min(1,cap/Math.max(.001,d.angle,Math.abs(prev.angle-p.angle))),d);
+ if(d.angle<=cap)return p;
+ let axis=unit3(sub3(transform(p.fore,r.grip),r.shoulder));
+ let roll=2*Math.atan2(dot3(axis,d.axis)*Math.sin(.5*d.angle),Math.cos(.5*d.angle));
+ let excess=roll-clamp(roll,-cap,cap);
+ if(Math.abs(excess)<.0001)return p;
+ let M=axisMatrix(axis,-excess,r.shoulder);
+ return {...p,upper:mul4(M,p.upper),fore:mul4(M,p.fore),_shoulderAxis:null}
+}
+// Calibrate close contact gestures to this character. Find a common level
+// where both elbows can clear the torso before animating the finger motion.
+function idleContactFit(body,fold,bulk,L){
+ let cache=body._gestureFit;
+ if(!cache||cache.rig!==body.rig)cache=body._gestureFit={rig:body.rig};
+ const key=fold?'fold':'fidget';
+ if(cache[key])return cache[key];
+ const r=body.rig,S=r.shoulder,base=S[1]-(fold?.275-.075*bulk:.61-.25*bulk)*L;
+ let best,score=Infinity;
+ for(let lift of [0,.026,.052,.078])for(let offset of [0,.036,-.025,.075]){
+  const y=base+lift,hint=fold?[.7,-.64+.46*bulk+offset*4,1]:[.64,-.68+.44*bulk+offset*4,1.25];
+  let worst=0;
+  for(let dir of [-1,1])for(let beat of fold?[0]:[-1,0,1]){
+   let Y=y+dir*(fold?.047:.008+.008*beat),z=Math.max(torsoFront(body,Y),torsoFront(body,Y+.055))+.065;
+   let q=[fold?-.093+.038*bulk:.012+.008*dir*beat,Y,z+(fold?0:.017*dir)];
+   worst=Math.max(worst,contactDepth(body,0,0,armIK(r,q,hint)));
+  }
+  let cost=worst*80+lift+Math.abs(offset)*.1;
+  if(cost<score){score=cost;best={y,hint}}
+  if(worst<.0002)return cache[key]=best
+ }
+ return cache[key]=best
+}
+function idleRest(b,clock,happy,breath,drive=1){
+ const r=b.rig,base=poseMatrices(r,0),wave=drive*Math.sin(clock*3.72+.19*Math.sin(clock*1.86));
+ // Determine the smallest safe abduction for the whole swing, once per rig.
+ function swing(out,s,c){
+  let U=mul4(axisMatrix([1,0,0],-.365*s,r.shoulder),axisMatrix([0,0,1],out,r.shoulder));
+  return articulated(r,base,U,c)
+ }
+ if(b._swingRig!==r){
+  let out=.012;
+  for(let j=0;j<10;j++){
+   let worst=0;
+   for(let s of [-1,-.5,0,.5,1])for(let c of [.08,.34+.21*s])worst=Math.max(worst,contactDepth(b,0,0,swing(out,s,c)));
+   if(worst<.0001)break;
+   out+=Math.min(.16,.025+worst*4.5)
+  }
+  b._swingRig=r;b._swingOut=out
+ }
+ return swing(b._swingOut+(happy?.045:0),happy?wave:.055*breath,happy?.34+.21*wave+.042*Math.sin(clock*7.44-.6):.08)
+}
+function idleJoint(b,state,prev,rest,target,hint,u,dt,side){
+ const r=b.rig,S=r.shoulder;
+ // Re-anchor the previous rotation after a body slider changes arm lengths.
+ if(prev&&prev.pivot!==r.elbow){
+  const U=prev.upper.slice();U.fill(0,12,15);U.set(sub3(S,transform(U,S)),12);
+  prev=articulated(r,rest,U,prev.angle)
+ }
+ let desired=rest;
+ if(u>0&&target){
+  if(target[1]<-.72&&target[0]>0){
+   // Keep straight-arm displays outside the fitted resting envelope.
+   let spread=(r.grip[0]-S[0])/(S[1]-r.grip[1]);
+   target=[Math.max(target[0],spread*(-target[1])+.035),target[1],target[2]];
+   hint=[1,-.18,-.12]
+  }
+  const L=Math.hypot(...sub3(r.elbow,S))+Math.hypot(...sub3(r.grip,r.elbow));
+  let end=armIK(r,add3(S,scale3(target,L)),hint);
+  // Lock the chosen shoulder arc until release, even near a half-turn.
+  let delta=armDelta(rest.upper,end.upper);
+  if(state.arc&&dot3(delta.axis,state.arc)<0&&delta.angle>2.4){delta.axis=scale3(delta.axis,-1);delta.angle=2*Math.PI-delta.angle}
+  state.arc=delta.axis;
+  desired=betweenArms(r,rest,end,u,delta);
+  let arc=4*u*(1-u)*(target[2]<-.3?.72:.32);
+  if(arc>0)desired=articulated(r,desired,mul4(axisMatrix([0,0,1],arc,S),desired.upper))
+ }else state.arc=null;
+ let delta=prev&&armDelta(prev.upper,desired.upper);
+ let fraction=prev?Math.min(1,dt*6.3/Math.max(.001,delta.angle),dt*5/Math.max(.001,Math.abs(desired.angle-prev.angle))):1;
+ let pose=prev?betweenArms(r,prev,desired,fraction,delta):desired;
+ const depth=p=>contactDepth(b,0,0,p,[0,0,0],null,side);
+ let error=depth(pose);
+ if(error<=.0015)return pose;
+ // Slide outward from the current joint solution. Never jump to a different
+ // hand target or switch elbow poles when crossing a contact threshold.
+ let best=pose,low=error;
+ const front=target&&target[0]<-.25&&target[2]>.28;
+ const escape=front?[-1,0,0]:[0,0,1];
+ for(let j=0;j<5&&low>.0015;j++){
+  let angle=Math.min(.18,.006+low*4.8),U=mul4(axisMatrix(escape,angle,S),best.upper);
+  let q=articulated(r,best,U),v=depth(q);
+  if(v>=low){
+   q=articulated(r,best,mul4(axisMatrix(front?[0,0,1]:[-1,0,0],angle,S),best.upper));v=depth(q);
+   if(v>=low)break
+  }
+  best=q;low=v
+ }
+ if(prev){
+  let turn=armDelta(prev.upper,best.upper),f=Math.min(1,dt*6.6/Math.max(.001,turn.angle));
+  if(f<1){best=betweenArms(r,prev,best,f,turn);low=depth(best)}
+  if(low>.002&&depth(prev)<low){
+   // Escape a concave contact by opening the arm before resuming the arc.
+   let open=articulated(r,prev,mul4(axisMatrix([0,0,1],dt*2.4,S),prev.upper));
+   if(depth(open)<.0005)return open;
+   for(let j=1;j<=4;j++){let q=betweenArms(r,prev,best,1/(1<<j));if(depth(q)<=.002)return q}
+   return prev
+  }
+ }
+ return best
+}
 function morphNormals(body){let v=body.positions,n=body.normals;n.fill(0);let f=body.indices;for(let i=0;i<f.length;i+=3){let a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],vx=v[c]-v[a],vy=v[c+1]-v[a+1],vz=v[c+2]-v[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(let j of [a,b,c]){n[j]+=x;n[j+1]+=y;n[j+2]+=z}}for(let i=0;i<n.length;i+=3){let l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l}return body}
 function surfaceCorrespondence(from,to){let grid=new Map(),cell=.055,v=to.positions,key=(x,y,z)=>x+','+y+','+z;for(let i=0;i<v.length;i+=3){let k=key(Math.floor(v[i]/cell),Math.floor(v[i+1]/cell),Math.floor(v[i+2]/cell));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}let out=new Float32Array(from.positions.length),norm=new Float32Array(out.length);for(let i=0;i<out.length;i+=3){let x=from.positions[i],y=from.positions[i+1],z=from.positions[i+2],a=Math.floor(x/cell),b=Math.floor(y/cell),c=Math.floor(z/cell),best=-1,dist=Infinity,arm=from.rigWeights[i]+from.rigWeights[i+1]>.65;for(let r=1;r<=3&&best<0;r++)for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++)for(let l=-r;l<=r;l++)for(let q of grid.get(key(a+j,b+k,c+l))||[]){if(arm!==(to.rigWeights[q]+to.rigWeights[q+1]>.65))continue;let d=(x-v[q])**2+(y-v[q+1])**2+(z-v[q+2])**2;if(d<dist){dist=d;best=q}}if(best<0){out.set(from.positions.subarray(i,i+3),i);norm.set(from.normals.subarray(i,i+3),i)}else{out.set(v.subarray(best,best+3),i);norm.set(to.normals.subarray(best,best+3),i)}}return {positions:out,normals:norm}}
 function measureHand(positions,weights,rig){let W=rig.wrist,E=rig.elbow,D=unit3(W.map((v,i)=>v-E[i])),A=unit3([-D[1],D[0],0]),B=unit3(cross3(D,A)),wu=0,wv=0,fu=0,fv=0,count=0;for(let j=0;j<positions.length;j+=3){if(positions[j]<0||weights[j+1]<.70)continue;let q=[positions[j]-W[0],compactY(positions[j+1])-W[1],positions[j+2]-W[2]],t=dot3(q,D),u=Math.abs(dot3(q,A)),v=Math.abs(dot3(q,B));if(Math.abs(t)<.017){wu=Math.max(wu,u);wv=Math.max(wv,v);count++}if(t<-.025&&t>-.105){fu=Math.max(fu,u);fv=Math.max(fv,v)}}let forearmRadius=Math.max(.019,(fu+fv)*.5),wristRadius=Math.max(.016,count>=4?(wu+wv)*.5:forearmRadius*.65),wristHalf=clamp(wristRadius*.92,.018,.115),palmHalf=clamp(Math.max(.041,wristRadius*1.04+.017,forearmRadius*.72+.014),.041,.132),palmDepth=clamp(.021+wristRadius*.31,.026,.057),lengthScale=clamp(1.25+(palmHalf-.041)*7.8,1.25,1.98),gripDistance=clamp(.044+(palmHalf-.041)*.66,.044,.104);return {wristRadius,forearmRadius,wristHalf,palmHalf,palmDepth,lengthScale,gripDistance}}
@@ -1528,7 +1656,7 @@ function stationGeometry(body,q,load){
  return {positions:new Float32Array(P),normals:new Float32Array(N),colors:new Float32Array(C),indices:new Uint16Array(I),plateParts,mechanics,hairCylinders,hairBoxes};
 }
 
-root.VYVU_LITE={idleAction,axisMatrix,mul4,idlePoses,idleArmTarget,idleArmPose,avatarHeads,avatarEyes,avatarBrows,avatarMouths,avatarNoses,avatarBeards,avatarMoustaches,avatarPalettes,avatarExpressionStep,avatarHeadSurface,avatarFacialMesh,cableAttachmentStep,workoutCatalog,stationGrip,stationPose,stationGeometry,squatDock,dumbbellDock,floorGripAxis,benchPreparation,benchStages,gripOptions,gripSelection,configureGrip,curlAnchor,isFocusedSetup,setupClip,setupSample,rotationAxisAngle,ragdollBox,interactiveStep,blendHeld,equipmentMix,motionFrame,motionClip,motionSample,motionValidation,squatAttachment,rowWalkoutDistance,avatarFocus,movementProfile,compoundShapes,compoundBodyContact,environmentContact,gripConstraint,solveHeldGroup,benchDumbbellZ,benchApproachZ,benchLayout,benchLift,benchSurfaceLift,rackBar,plannedEquipment,shiftFrame,squatWalkout,approachPose,barSetup,walkDuration,morphPlan,morphGeometry,morphNormals,surfaceCorrespondence,bodyHulls,equipmentContact,safeEquipment,physicalDrop,createRagdoll,ragdollImpulse,stepRagdoll,ragdollPose,benchFit,impactFrame,releaseFloor,releaseContact,rackTransform,releasedArm,squatSetup,loadedFrame,formGripX,formFloor,setupTiming,dumbbellSetup,exerciseNames,exerciseGear,exerciseFrame,exerciseArms,exercisePoint,balanceResponse,armIK,stationMesh,build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform,torsoX,contactDepth,contactPose,equipmentTypes,equipmentSpec,equipmentMesh,gripPosition,pickupPlan,equipmentInstances,equipmentFrame,pickupProgress,dropStep,barForward,torsoFront,pickupLeg,pickupDeform,wristPosition,handMesh,gripAxes,shaftAt,wristObject,weightDepth,solveDumbbell,gripPull,barRange,handBasis,detailAtlas,surfaceProfile,surfaceFlow};
+root.VYVU_LITE={idleAction,axisMatrix,mul4,idlePoses,idleContactFit,idleRest,idleJoint,stableLift,armDelta,avatarHeads,avatarEyes,avatarBrows,avatarMouths,avatarNoses,avatarBeards,avatarMoustaches,avatarPalettes,avatarExpressionStep,avatarHeadSurface,avatarFacialMesh,cableAttachmentStep,workoutCatalog,stationGrip,stationPose,stationGeometry,squatDock,dumbbellDock,floorGripAxis,benchPreparation,benchStages,gripOptions,gripSelection,configureGrip,curlAnchor,isFocusedSetup,setupClip,setupSample,rotationAxisAngle,ragdollBox,interactiveStep,blendHeld,equipmentMix,motionFrame,motionClip,motionSample,motionValidation,squatAttachment,rowWalkoutDistance,avatarFocus,movementProfile,compoundShapes,compoundBodyContact,environmentContact,gripConstraint,solveHeldGroup,benchDumbbellZ,benchApproachZ,benchLayout,benchLift,benchSurfaceLift,rackBar,plannedEquipment,shiftFrame,squatWalkout,approachPose,barSetup,walkDuration,morphPlan,morphGeometry,morphNormals,surfaceCorrespondence,bodyHulls,equipmentContact,safeEquipment,physicalDrop,createRagdoll,ragdollImpulse,stepRagdoll,ragdollPose,benchFit,impactFrame,releaseFloor,releaseContact,rackTransform,releasedArm,squatSetup,loadedFrame,formGripX,formFloor,setupTiming,dumbbellSetup,exerciseNames,exerciseGear,exerciseFrame,exerciseArms,exercisePoint,balanceResponse,armIK,stationMesh,build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform,torsoX,contactDepth,contactPose,equipmentTypes,equipmentSpec,equipmentMesh,gripPosition,pickupPlan,equipmentInstances,equipmentFrame,pickupProgress,dropStep,barForward,torsoFront,pickupLeg,pickupDeform,wristPosition,handMesh,gripAxes,shaftAt,wristObject,weightDepth,solveDumbbell,gripPull,barRange,handBasis,detailAtlas,surfaceProfile,surfaceFlow};
 })(globalThis);
 </script>
 <script>
@@ -1548,7 +1676,7 @@ const avatarChoice={head:0,eye:0,brow:0,mouth:0,nose:0,beard:0,moustache:0};
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 const paletteKey={skin:'skin',hair:'hair',eyeColor:'eye',lip:'lip',browColor:'facial',beardColor:'facial',moustacheColor:'facial'};const defaultAvatarColours={skin:'#c58d69',hair:'#49342d',eyeColor:'#704630',lip:'#a95f55',browColor:'#513a31',beardColor:'#513a31',moustacheColor:'#513a31'};let avatarColours={...defaultAvatarColours};
 function appearanceTarget(){let h=engine.avatarHeads[avatarChoice.head],colors=Object.fromEntries(Object.entries(paletteKey).map(([k,v])=>[k,rgb(avatarColours[k])]));return {visibility:[h.visibility??1],shape:h.shape.slice(),detail:h.detail.slice(),nose:engine.avatarNoses[avatarChoice.nose].slice(1),eyes:h.anchors.slice(0,4),mouth:h.anchors.slice(4),eye:engine.avatarEyes[avatarChoice.eye].slice(1).map((v,i)=>i<2?v*1.13:v),brow:engine.avatarBrows[avatarChoice.brow].slice(1),lips:engine.avatarMouths[avatarChoice.mouth].slice(1).map((v,i)=>i===0?v*1.08:v),...colors}}
-let idleFlex=0,idleWeight=0,idlePosture=[0,0,0,0,0],idleGesture={mood:null,age:0,index:-1,length:0,from:null,now:null},idleHandClose=[0,0],idleTwist=[0,0];let appearanceCurrent=appearanceTarget(),expressionState={value:[0,0,0,0],fatigue:0,target:[0,0,0,0],moving:false},blinkDue=0,blinkStart=-1,blinkTimer=0,expressionLast=0;
+let shownArms=[],idlePaths=[{},{}],idleFlex=0,idleWeight=0,idlePosture=[0,0,0,0,0],idleGesture={mood:null,age:0,index:-1},idleHandClose=[0,0],idleTwist=[0,0];let appearanceCurrent=appearanceTarget(),expressionState={value:[0,0,0,0],fatigue:0,target:[0,0,0,0],moving:false},blinkDue=0,blinkStart=-1,blinkTimer=0,expressionLast=0;
 let surfaceMode=1,surfaceBlend=[1,0,1],surfaceTarget=[1,0,1],surfacePump=[0,0,0,0],strainMemory=[0,0,0],profile=null,surfaceMoving=false,surfaceBlendMoving=false,surfaceTimer=0;
 let surfaceButtons=['surfaceStudio','surfaceSkin','surfaceFlow','surfacePlain'];view.dataset.surface='skin';
 function setSurface(k){surfaceMode=k;surfaceTarget=[[0,0,1],[1,0,1],[0,1,1],[0,0,0]][k].slice();surfaceButtons.forEach((id,i)=>$(id).setAttribute('aria-pressed',i===k));$('flowLegend').className='flow-legend'+(k===2?' active':'');$('flowLegend').setAttribute('aria-hidden',k!==2);view.dataset.surface=['studio','skin','flow','plain'][k];if(windowUI)cycleFace('styleCycle',['Studio','Skin','Flow','Plain'][k],styleIcons[k]);requestDraw()}
@@ -1781,7 +1909,13 @@ function selectedGrip(){if(workoutCategory!=='free')return stationSelection().mo
 function currentGrip(curl){return selectedGrip()}
 $('gripMode').onclick=()=>{if(workoutCategory!=='free'){changeStationGrip('type');return}if(eqState!=='ground'||!eqType)return;let q=syncGrips();gripTypeChoice=q.types[(q.types.indexOf(q.type)+1)%q.types.length];syncGrips();if(eqType===1)chooseEquipment(eqType);else{engine.configureGrip(eqSpec,selectedExercise,gripTypeChoice,gripPositionChoice);activeClip=null;setupPath=null;setupPathOwner=null;requestDraw()}};
 $('gripPosition').onclick=()=>{if(workoutCategory!=='free'){changeStationGrip('position');return}if(eqState!=='ground'||!eqType)return;let q=syncGrips(),old=q.position;gripPositionChoice=q.positions[(q.positions.indexOf(q.position)+1)%q.positions.length];syncGrips();if(eqType>=2&&(old!==gripPositionChoice))chooseEquipment(eqType);else if(eqType===1)chooseEquipment(eqType);else{engine.configureGrip(eqSpec,selectedExercise,gripTypeChoice,gripPositionChoice);activeClip=null;setupPath=null;setupPathOwner=null;requestDraw()}};
-function drawHands(aspect,sy,pose,poseL,curl,squat,reach,dt,curlL=curl){const pre=eqState==='picking'?clamp((eqTime-engine.walkDuration-(eqType===1?.55:selectedExercise===5?1.97:selectedExercise===4?.75:.55))/.35,0,1):0;let want=idleWeight>.001?idleHandClose:stationVisual?[stationVisual.closed,stationVisual.closed]:held.map(v=>v?1:pre);for(let i=0;i<2;i++){closure[i]+=(want[i]-closure[i])*Math.min(1,dt*18);if(Math.abs(closure[i]-want[i])<.001)closure[i]=want[i]}handClosure=(closure[0]+closure[1])/2;let right=gripAt(pose,1),left=gripAt(poseL,-1),wr=gripAt(pose,1,true),wl=gripAt(poseL,-1,true),kind=currentGrip(curl),kindL=currentGrip(curlL),axes=eqMesh&&eqObjects.length?engine.gripAxes(eqSpec,eqObjects,right,left,kind,curl):[[1,0,0],[-1,0,0]];for(let i=0;i<2;i++)if(!held[i]){let resting=engine.wristObject(i?left:right,i?wl:wr,worldPose(i?poseL:pose,i?-1:1,kinFrame.M),i?-1:1,i?curlL:curl,'neutral',idleWeight>.001?{}:eqSpec).axis;if(pre===0)axes[i]=resting;else{let d=resting.reduce((s,x,k)=>s+x*axes[i][k],0);if(d<0)resting=resting.map(x=>-x);let u=pre*pre*(3-2*pre);axes[i]=resting.map((x,k)=>x+(axes[i][k]-x)*u);let n=Math.hypot(...axes[i])||1;axes[i]=axes[i].map(x=>x/n)}}if(stationVisual){let u=stationVisual.handU;axes=axes.map((a,i)=>{let b=stationVisual.axes[i],dot=a.reduce((v,x,k)=>v+x*b[k],0);if(dot<0)a=a.map(x=>-x);let q=a.map((x,k)=>x+(b[k]-x)*u),n=Math.hypot(...q)||1;return q.map(x=>x/n)});kind=kindL=stationVisual.key==='pushup'&&stationVisual.grip.position!=='knuckle'&&stationVisual.handU>.99?'floor':stationVisual.grip.mode;}if(eqType>=2&&held.some(Boolean)&&!held.every(Boolean)){let index=held[0]?0:1;axes[index]=engine.gripAxes(eqSpec,eqObjects,right,left,kind,curl)[index]}let idleAllowedHands=idleWeight>.001;let meshes=[engine.handMesh(wr,right,axes[0],1,!stationVisual&&!held[0]&&pre===0?(idleAllowedHands?'idle':'rest'):kind,closure[0],eqSpec.handleRadius||.023,true,body.rig.hand,idleTwist[0]),engine.handMesh(wl,left,axes[1],-1,!stationVisual&&!held[1]&&pre===0?(idleAllowedHands?'idle':'rest'):kindL,closure[1],eqSpec.handleRadius||.023,true,body.rig.hand,idleTwist[1])],positions=[],normals=[],colors=[],indices=[];for(let j=0;j<meshes.length;j++){let m=meshes[j],off=positions.length/3;positions.push(...m.positions);normals.push(...m.normals);let b=[.68,.76,.65].map((v,k)=>v+(appearanceCurrent.skin[k]-v)*surfaceBlend[0]),warm=surfacePump[j]*.28,flush=[.79,.64,.55].map((v,k)=>v+(Math.min(1,appearanceCurrent.skin[k]*[1.15,.82,.82][k])-v)*surfaceBlend[0]),f=clamp(surfacePump[j]*.9+.1,0,1),flow=[.25,.40,.51].map((v,k)=>v+([.96,.52,.34][k]-v)*f);b=b.map((v,k)=>{let a=v+(flush[k]-v)*warm;return a+(flow[k]-a)*surfaceBlend[1]});for(let k=0;k<m.positions.length/3;k++)colors.push(...b);indices.push(...Array.from(m.indices,v=>v+off))}gl.useProgram(eqProgram);gl.uniform1f(eqUni.handLight,1);gl.uniform1f(eqUni.opacity,1);gl.uniform2f(eqUni.balance,0,0);gl.uniform2f(eqUni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(eqUni.scale,sy/aspect,sy);gl.uniform1f(eqUni.panY,renderPanY(sy));gl.uniform1f(eqUni.panX,renderPanX(sy,aspect));gl.uniform1f(eqUni.stature,stature());gl.uniformMatrix4fv(eqUni.object,false,engine.equipmentFrame({pos:[0,0,0]}));for(let [k,data] of [['p',positions],['n',normals],['c',colors]]){gl.bindBuffer(gl.ARRAY_BUFFER,handBuffers[k]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(eqAttrs[k]);gl.vertexAttribPointer(eqAttrs[k],3,gl.FLOAT,false,0,0)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,handBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.DYNAMIC_DRAW);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);view.dataset.grip=kind;view.dataset.handClosure=handClosure.toFixed(2);view.dataset.handWidth=(body.rig.hand.palmHalf*2).toFixed(3)}
+function drawHands(aspect,sy,pose,poseL,curl,squat,reach,dt,curlL=curl){const pre=eqState==='picking'?clamp((eqTime-engine.walkDuration-(eqType===1?.55:selectedExercise===5?1.97:selectedExercise===4?.75:.55))/.35,0,1):0;let want=idleWeight>.001?idleHandClose:stationVisual?[stationVisual.closed,stationVisual.closed]:held.map(v=>v?1:pre);for(let i=0;i<2;i++){closure[i]+=(want[i]-closure[i])*Math.min(1,dt*18);if(Math.abs(closure[i]-want[i])<.001)closure[i]=want[i]}handClosure=(closure[0]+closure[1])/2;let right=gripAt(pose,1),left=gripAt(poseL,-1),wr=gripAt(pose,1,true),wl=gripAt(poseL,-1,true),kind=currentGrip(curl),kindL=currentGrip(curlL),axes=eqMesh&&eqObjects.length?engine.gripAxes(eqSpec,eqObjects,right,left,kind,curl):[[1,0,0],[-1,0,0]];for(let i=0;i<2;i++)if(!held[i]){let resting;
+ if(idleWeight>.001){
+  // Carry the thumb axis with the forearm, including outstretched arms
+  // where projecting a fixed world axis would reverse the wrist.
+  let F=(i?poseL:pose).fore,M=kinFrame.M,x=F[8]*(i?-1:1),y=F[9],z=F[10];
+  resting=[0,1,2].map(k=>M[k]*x+M[k+4]*y+M[k+8]*z)
+ }else resting=engine.wristObject(i?left:right,i?wl:wr,worldPose(i?poseL:pose,i?-1:1,kinFrame.M),i?-1:1,i?curlL:curl,'neutral',eqSpec).axis;if(pre===0)axes[i]=resting;else{let d=resting.reduce((s,x,k)=>s+x*axes[i][k],0);if(d<0)resting=resting.map(x=>-x);let u=pre*pre*(3-2*pre);axes[i]=resting.map((x,k)=>x+(axes[i][k]-x)*u);let n=Math.hypot(...axes[i])||1;axes[i]=axes[i].map(x=>x/n)}}if(stationVisual){let u=stationVisual.handU;axes=axes.map((a,i)=>{let b=stationVisual.axes[i],dot=a.reduce((v,x,k)=>v+x*b[k],0);if(dot<0)a=a.map(x=>-x);let q=a.map((x,k)=>x+(b[k]-x)*u),n=Math.hypot(...q)||1;return q.map(x=>x/n)});kind=kindL=stationVisual.key==='pushup'&&stationVisual.grip.position!=='knuckle'&&stationVisual.handU>.99?'floor':stationVisual.grip.mode;}if(eqType>=2&&held.some(Boolean)&&!held.every(Boolean)){let index=held[0]?0:1;axes[index]=engine.gripAxes(eqSpec,eqObjects,right,left,kind,curl)[index]}let idleAllowedHands=idleWeight>.001;let meshes=[engine.handMesh(wr,right,axes[0],1,!stationVisual&&!held[0]&&pre===0?(idleAllowedHands?'idle':'rest'):kind,closure[0],eqSpec.handleRadius||.023,true,body.rig.hand,idleTwist[0]),engine.handMesh(wl,left,axes[1],-1,!stationVisual&&!held[1]&&pre===0?(idleAllowedHands?'idle':'rest'):kindL,closure[1],eqSpec.handleRadius||.023,true,body.rig.hand,idleTwist[1])],positions=[],normals=[],colors=[],indices=[];for(let j=0;j<meshes.length;j++){let m=meshes[j],off=positions.length/3;positions.push(...m.positions);normals.push(...m.normals);let b=[.68,.76,.65].map((v,k)=>v+(appearanceCurrent.skin[k]-v)*surfaceBlend[0]),warm=surfacePump[j]*.28,flush=[.79,.64,.55].map((v,k)=>v+(Math.min(1,appearanceCurrent.skin[k]*[1.15,.82,.82][k])-v)*surfaceBlend[0]),f=clamp(surfacePump[j]*.9+.1,0,1),flow=[.25,.40,.51].map((v,k)=>v+([.96,.52,.34][k]-v)*f);b=b.map((v,k)=>{let a=v+(flush[k]-v)*warm;return a+(flow[k]-a)*surfaceBlend[1]});for(let k=0;k<m.positions.length/3;k++)colors.push(...b);indices.push(...Array.from(m.indices,v=>v+off))}gl.useProgram(eqProgram);gl.uniform1f(eqUni.handLight,1);gl.uniform1f(eqUni.opacity,1);gl.uniform2f(eqUni.balance,0,0);gl.uniform2f(eqUni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(eqUni.scale,sy/aspect,sy);gl.uniform1f(eqUni.panY,renderPanY(sy));gl.uniform1f(eqUni.panX,renderPanX(sy,aspect));gl.uniform1f(eqUni.stature,stature());gl.uniformMatrix4fv(eqUni.object,false,engine.equipmentFrame({pos:[0,0,0]}));for(let [k,data] of [['p',positions],['n',normals],['c',colors]]){gl.bindBuffer(gl.ARRAY_BUFFER,handBuffers[k]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(eqAttrs[k]);gl.vertexAttribPointer(eqAttrs[k],3,gl.FLOAT,false,0,0)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,handBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.DYNAMIC_DRAW);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);view.dataset.grip=kind;view.dataset.handClosure=handClosure.toFixed(2);view.dataset.handWidth=(body.rig.hand.palmHalf*2).toFixed(3)}
 let setupPath=null,setupPathOwner=null,setupNow=null;function ensureClip(){let grip=selectedGrip();if(!activeClip||clipBody!==body||clipGrip!==grip){activeClip=engine.motionClip(body,eqSpec,selectedExercise,grip,station);clipBody=body;clipGrip=grip;setupPath=null;setupPathOwner=null;view.dataset.clipError=activeClip.error.toFixed(4);view.dataset.clipNodes=activeClip.nodes.length}return activeClip}
 function controlledPose(progress){return engine.motionSample(ensureClip(),progress)}
 function preparedPose(t){let c=ensureClip();if(!setupPath||setupPathOwner!==c){setupPath=engine.setupClip(body,eqSpec,selectedExercise,selectedGrip(),station,c,groundObjects());setupPathOwner=c}return engine.setupSample(setupPath,t)}
@@ -1889,24 +2023,35 @@ if(idleAllowed){
  engine.idleAction(g,crying?'crying':idleMood,expressionLast?clamp((now-expressionLast)/1000,.001,.35):dt,Math.random,expressionState.nextMood);
  let {action,age:t,u,index,side:i}=g,chosen=index>=0?engine.idlePoses[index]:null;
  let S=body.rig.shoulder,H=body.rig.hand,L=Math.hypot(...S.map((v,k)=>v-body.rig.elbow[k]))+Math.hypot(...body.rig.elbow.map((v,k)=>v-body.rig.grip[k]));
- let rel=(x,y,z)=>[(x-S[0])/L,(y-S[1])/L,z/L],osc=Math.sin(clock*2.85),beat=Math.sin(t*14),sign=i?-1:1;
- let rest=[1,-1].map(dir=>[happy?.25:.20,happy?-.92+.026*osc*osc:-.963,happy?.08+dir*.232*osc:.075+.023*breath]);
- let targets=rest.slice(),base=[.55,-1,-.12],hints=[base,base],close=[.18,.18],twist=[0,0],out=[1,-.42,-.24];
+ let rel=(x,y,z)=>[(x-S[0])/L,(y-S[1])/L,z/L],beat=Math.sin(t*14),sign=i?-1:1;
+ let rest=engine.idleRest(body,clock,happy,breath,1-u);
+ let targets=[null,null],base=[.55,-1,-.12],hints=[base,base],close=[.18,.18],twist=[0,0],out=[1,-.42,-.24];
+ if(happy){let swing=Math.sin(clock*3.72+.19*Math.sin(clock*1.86));shrug=-.012*swing*(1-u);nod=.027*swing*(1-u);close.fill(.24+.09*swing);twist.fill(.14*swing)}
  let hipY=S[1]-.64*L,hip=rel(Math.max(.12,engine.torsoX(body.collider,hipY,.06))+H.palmDepth+.018,hipY,.074);
  if(chosen){
   targets=chosen.slice(1,3).map(q=>q[1]===-.62?hip:q.slice());hints=chosen.slice(3,5);chosenTilt=chosen[5]*u;
   idleFlex=g.flex*idleWeight;
   close=chosen[6].map(x=>x===1?.4+.6*g.flex:x);twist=chosen[7].map(v=>v*(.74+.26*g.flex));
   for(let j=0;j<2;j++)if(chosen[6][j]===1){targets[j][0]-=.04*g.flex;targets[j][1]+=.025*g.flex}
+  if(index===2||index===3){
+   // Close the hands in front of the actual chest, with room for forearms.
+   const bulk=clamp((body.rig.grip[0]-S[0]-.13)/.16,0,1);
+   for(let j=0;j<2;j++){
+    let y=S[1]+L*targets[j][1]+bulk*.064;
+    let z=Math.max(L*targets[j][2],engine.torsoFront(body,y)+H.palmDepth+.062);
+    targets[j]=rel(Math.max(.036,S[0]+L*targets[j][0]),y,z);
+    hints[j]=[.86,-.57+.4*bulk,1]
+   }
+  }
   nod=(index===7?.18:.036)*g.flex;shrug=-.018*g.flex;
  }else if(action==='hips'){targets=[hip,hip];hints=[out,out];twist=[.34,.34]}
  else if(action==='fold'||action==='fidget'){
-  let fold=action==='fold',y=S[1]-(fold?.275:.61)*L;
+  let fold=action==='fold',bulk=clamp((body.rig.grip[0]-S[0]-.13)/.16,0,1),fit=engine.idleContactFit(body,fold,bulk,L),y=fit.y;
   for(let j=0;j<2;j++){
    let dir=j===i?1:-1,Y=y+dir*(fold?.047:.008+.008*beat);
    let z=Math.max(engine.torsoFront(body,Y),engine.torsoFront(body,Y+.055))+.065;
-   targets[j]=rel(fold?-.093:.012+.008*dir*beat,Y,z+(fold?0:.017*dir));
-   hints[j]=fold?[.7,-.64,1]:[.64,-.68,1.25];twist[j]=fold?-.83:dir*(.65+.42*beat);close[j]=fold?.27:.47+.39*dir*beat
+   targets[j]=rel(fold?-.093+.038*bulk:.012+.008*dir*beat,Y,z+(fold?0:.017*dir));
+   hints[j]=fit.hint;twist[j]=fold?-.83:dir*(.65+.42*beat);close[j]=fold?.27:.47+.39*dir*beat
   }
  }else if(action==='scratchHead'){
   targets[i]=rel(.161+.008*beat,1.304+.018*beat,.016);hints[i]=[1,.24,.48];close[i]=.5+.26*beat;twist[i]=-.27+.26*beat;chosenTilt=-sign*.06*u
@@ -1918,16 +2063,20 @@ if(idleAllowed){
  }else if(action==='look'||action==='glance'){glance=sign*u*(action==='look'?.49:.25);nod=action==='look'?-.11*u:.08*u}
  else if(action==='sigh'||action==='sob'||action==='sniff'){nod=u*(action==='sigh'?.094:.068*Math.sin(t*(action==='sob'?9:5)));shrug=-.023*u*Math.abs(Math.sin(t*5))}
  else if(action==='shiver'){chosenTilt=.018*u*beat;shrug=-.011*u*beat}
- let blend=(a,b,f)=>a.map((v,k)=>v+(b[k]-v)*f);
- let next=rest.map((q,j)=>blend(q,targets[j],u)).concat(hints.map(h=>blend(base,h,u)));
- if(!g.now)g.now=next;
- let a=1-Math.exp(-dt*15);g.now=g.now.map((q,j)=>blend(q,next[j],a));
- for(let j=0;j<2;j++){idleHandClose[j]=crying?1:.17+(close[j]-.17)*u;idleTwist[j]+=(twist[j]*u-idleTwist[j])*a}
- let posed=arms.map((arm,i)=>{let {q,hint}=engine.idleArmTarget(body,g.now[i],g.now[i+2],i?-1:1),rest=engine.transform(arm.pose.fore,body.rig.grip),goal=q.map((v,k)=>rest[k]+(v-rest[k])*idleWeight);return {...arm,hint,pose:engine.idleArmPose(body,goal,hint,i?-1:1),curl:0}});
+ let a=1-Math.exp(-dt*15);
+ for(let j=0;j<2;j++){idleHandClose[j]=crying?1:targets[j] ? .17+(close[j]-.17)*u : close[j];idleTwist[j]+=(twist[j]*(targets[j]?u:1)-idleTwist[j])*a}
+ let posed=arms.map((arm,i)=>({...arm,hint:hints[i],pose:engine.idleJoint(body,idlePaths[i],shownArms[i],rest,targets[i],hints[i],u,dt,i?-1:1),curl:0}));
  arms=posed;lastArms=arms;pose=arms[0].pose;poseL=arms[1].pose;view.dataset.idlePose=u>0?(chosen?chosen[0]:action):g.mood;
-}else{g.mood=null;g.now=null;idleTwist.fill(0);idleHandClose.fill(0);view.dataset.idlePose=''}
+}else{
+ g.mood=null;idleTwist.fill(0);idleHandClose.fill(0);view.dataset.idlePose='';
+ if(!ragdoll&&!eqDrop.length){
+  arms=arms.map((arm,i)=>({...arm,pose:engine.stableLift(body.rig,shownArms[i],arm.pose,dt,held[i]||!!stationVisual||eqState==='held')}));
+  pose=arms[0].pose;poseL=arms[1].pose;
+ }
+}
+shownArms=ragdoll?[]:[pose,poseL];
 view.dataset.flex=idleFlex.toFixed(2);$('randomAvatar').disabled=!!(eqState!=='ground'||stationState!=='ground'||ragdoll||repositionClock>=0);
-let idleTarget=[((crying?.15:sad?.09:happy?-.035:.012)+.014*breath+.014*angry)*idleWeight,(chosenTilt+.018*Math.sin(clock*(happy?1.6:.65)))*idleWeight,(nod+(crying?.19:sad?.11:happy?-.035:.025)+.016*Math.sin(clock*.73)+(crying?.034*Math.sin(clock*5.1):0))*idleWeight,(glance+(!sad&&!happy?.17*Math.sin(clock*.58):happy?.07*Math.sin(clock):.025*Math.sin(clock*.6)))*idleWeight,(shrug+(crying?.064:sad?.041:happy?-.012:.014))*idleWeight];
+let idleTarget=[((crying?.15:sad?.09:happy?-.012+.032*(1-(g.u||0))*Math.sin(clock*3.72):.012)+.014*breath+.014*angry)*idleWeight,(chosenTilt+.018*Math.sin(clock*(happy?1.6:.65)))*idleWeight,(nod+(crying?.19:sad?.11:happy?-.035:.025)+.016*Math.sin(clock*.73)+(crying?.034*Math.sin(clock*5.1):0))*idleWeight,(glance+(!sad&&!happy?.17*Math.sin(clock*.58):happy?.07*Math.sin(clock):.025*Math.sin(clock*.6)))*idleWeight,(shrug+(crying?.064:sad?.041:happy?-.012:.014))*idleWeight];
 idlePosture=idleAllowed?idlePosture.map((v,i)=>v+(idleTarget[i]-v)*(1-Math.exp(-dt*5))):[0,0,0,0,0];
 if(idleAllowed&&idleWeight>.001){let [pitch,roll,head,look,shoulderDrop]=idlePosture,M=kinFrame.M,cp=Math.cos(pitch),sp=Math.sin(pitch),crr=Math.cos(roll),sr=Math.sin(roll),hip=[0,.61,0],drop=1-shoulderDrop,R=[crr,sr*cp,sr*sp,0,-sr*drop,crr*cp*drop,crr*sp*drop,0,0,-sp,cp,0,hip[0]+sr*hip[1]*drop,hip[1]-crr*cp*hip[1]*drop,-crr*sp*hip[1]*drop,1],Q=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)Q[col*4+row]+=M[k*4+row]*R[col*4+k];kinFrame={...kinFrame,M:Q,headTilt:(kinFrame.headTilt||0)+head,headYaw:look}}
 if(mode!=='grab'){let focus=engine.avatarFocus(body,kinFrame,arms);pivotGoal=focus.center;let g=clamp(1.43/Math.max(.80,focus.height),.83,1.24);if(stationVisual&&workoutCategory!=='free'){let key=stationVisual.key;if(key==='fly')g=Math.min(g,.72);else if(workoutCategory==='cable')g=Math.min(g,.81);else if(workoutCategory==='machine'||key==='pullup'||key==='dip')g=Math.min(g,.91)}autoFrame+=(g-autoFrame)*(1-Math.exp(-dt*3.0));pivotMoving||=Math.abs(g-autoFrame)>.001||pivotGoal.some((v,i)=>Math.abs(v-pivot[i])>.001)}
