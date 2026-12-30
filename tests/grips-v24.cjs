@@ -22,5 +22,5 @@ for(let sex of ['male','female'])for(let preset of ['skinny','balanced','muscula
  console.log('profile',sex,preset,n,bad.length,prep.length)
 }
 console.log(JSON.stringify({n,bad,prep,maxJump,maxOverlap},null,2));
-// Clearance exceptions are reported for visual follow-up rather than hidden by raising thresholds.
-assert(maxJump<.065);
+// Clearance exceptions must fail the regression gate.
+assert(maxJump<.065);assert.equal(bad.length,0);assert.equal(prep.length,0);
