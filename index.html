@@ -42,7 +42,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-
 .slider-row,.slider-row.two,.slider-row.one{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:550px}
 </style>
 </head>
-<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.42</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
+<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.43</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
 <div class="stats"><div class="stat"><span class="swatch" style="background:var(--lean)"></span>Fat-free <b id="lean">80%</b></div><div class="stat"><span class="swatch" style="background:var(--fat)"></span>Fat <b id="fat">20%</b></div></div><div class="stats" id="components"></div>
@@ -318,6 +318,86 @@ const idlePoses=(()=>{
  pose('Overhead stretch',[.1,.98,.1],[.1,.98,.1],up,up,0,[.07,.07],[.05,.05],false),
  pose('High and low',[.74,-.55,.33],[.46,.59,.19],down,up,-.06,[.1,1],[-.65,1.4])
  ]})();
+// Sustained body language is independent of the short happy actions.
+function idleMode(state,mood,dt,postWorkout){
+ const pool=mood==='neutral'?(postWorkout?['hips','fold']:['relaxed','hips','fold']):mood==='sad'?['lookUp','sadScan']:mood==='crying'?['seatedCry','headHands']:['happy'];
+ const key=mood+(mood==='neutral'&&postWorkout?':post':'');
+ if(state.key!==key){state.key=key;state.age=0}else state.age+=dt;
+ let i=Math.floor(state.age/30),local=state.age-i*30;
+ let name=pool[i%pool.length],weight=sm(0,1.15,local)*(1-sm(28.3,30,local));
+ return {name,weight,age:local}
+}
+// Evaluate the same lower body skin blend as the vertex shader. This fits the
+// sitting height to the glutes and thighs, including substantial fat projection.
+function seatedFloor(body,F){
+ let low=Infinity,points=body._seatSamples;
+ if(!points){
+  points=body._seatSamples=[];
+  for(let i=0;i<body.vertexCount;i++){let j=i*3,y=compactY(body.positions[j+1]);if(y<.40||y>.82)continue;
+   points.push([body.positions[j],y,body.positions[j+2],Math.max(body.rigWeights[j]+body.rigWeights[j+1],sm(.57,.71,y))])}
+ }
+ const M=F.M;
+ for(let [x,y,z,w] of points){
+  let A=F.legs[x<0?1:0].upper;
+  low=Math.min(low,mix(A[1]*x+A[5]*y+A[9]*z+A[13],M[1]*x+M[5]*y+M[9]*z+M[13],w))
+ }
+ return low
+}
+function idleSit(body,amount,clock,breath){
+ let r=body.rig.leg,fit=body._seatFit;
+ function frame(a,drop,rock){
+  let spread=clamp(Math.max(.04,torsoX(body.collider,.63,0)-r.hip[0])*.58,.04,.18);
+  let feet=[1,-1].map(sign=>[sign*(r.ankle[0]+spread*a),r.ankle[1],r.ankle[2]+.39*a]);
+  return stationFrame(body,drop*a,mix(0,rock,a),-.10*a,feet)
+ }
+ if(!fit){
+  let lo=.28,hi=.60;
+  for(let i=0;i<12;i++){let d=(lo+hi)/2,F=frame(1,d,.12);if(seatedFloor(body,F)>.012)lo=d;else hi=d}
+  body._seatFit=fit=(lo+hi)/2;
+ }
+ let rock=.12+.12*Math.sin(clock*2.35)+.016*breath,F=frame(amount,fit,rock);
+ // Correct for shifting contact while rocking. The feet stay on the floor.
+ let floor=seatedFloor(body,F);
+ if(floor<.006)F=frame(amount,Math.max(0,fit-(.006-floor)/Math.max(.05,amount)),rock);
+ return F
+}
+function idleFaceContact(body,head,tilt){
+ const r=body.rig,H=r.hand,face=avatarHeads[head]||avatarHeads[0],scalp=avatarHeadSurface(body);
+ const cache=body._coverFit||(body._coverFit=new Map()),pivot=[0,1.0969,0];
+ const rays=new Map();
+ function frontAt(x,y){
+  let a=Math.round(x*500),b=Math.round(y*500),key=a*10000+b;
+  if(!rays.has(key))rays.set(key,scalp.front(a/500,b/500));
+  return rays.get(key)
+ }
+ function shaped(x,y){
+  let jaw=1-sm(1.52,1.62,y),crown=sm(1.64,1.75,y),w=sm(1.43,1.52,y),sx=1+w*((face.shape[0]-1)*.78+(face.shape[1]-1)*jaw*.75+(face.detail[3]-1)*crown*.45);
+  return x/sx
+ }
+ if(!cache.has(head)){
+  let best=null,cost=Infinity,torque=.41,T=axisMatrix([1,0,0],torque,pivot),I=axisMatrix([1,0,0],-torque,pivot);
+  for(let x of [.045,.060,.075])for(let y of [1.545,1.57])for(let space of [.035,.055,.075,.095]){
+   let z=scalp.front(shaped(x,y),y)??.10,z0=(z+.005)*face.shape[3]-.005;
+   let local=[x,compactY(1.61+(y-1.61)*face.shape[2]),z0+space],p=armIK(r,transform(T,local),[1,-.76,.76]),w=transform(p.fore,r.wrist),g=transform(p.fore,r.grip),axis=[p.fore[8],p.fore[9],p.fore[10]];
+   for(let twist of [-1.4,-.85,-.3,.25,.8,1.35,2,2.6,3.14]){
+    let hand=handMesh(w,g,axis,1,'idle',.12,.023,true,H,twist),gap=Infinity,penetration=0,over=0;
+    for(let j=0;j<hand.positions.length;j+=6){
+     let q=transform(I,Array.from(hand.positions.slice(j,j+3))),raw=1.61+(uncompactY(q[1])-1.61)/face.shape[2],dx=shaped(q[0],raw),front=frontAt(dx,raw);
+     if(raw<1.49||front===null)continue;
+     // Facial relief is greatest at the nose; leave space for that relief.
+     let nose=.032*Math.exp(-((dx/.031)**2+((raw-1.574)/.025)**2));
+     let d=q[2]-((front+.005)*face.shape[3]-.005+nose);
+     penetration=Math.max(penetration,-d);gap=Math.min(gap,Math.abs(d));over++;
+     if(q[0]<.005)penetration=Math.max(penetration,.005-q[0])
+    }
+    let score=penetration*15+(Number.isFinite(gap)?gap:.15)+Math.max(0,18-over)*.008+Math.abs(x-.055)*.25;
+    if(score<cost){cost=score;best={local,twist,penetration,gap}}
+   }
+  }
+  cache.set(head,best)
+ }
+ let fit=cache.get(head);return {point:transform(axisMatrix([1,0,0],tilt,pivot),fit.local),twist:fit.twist,penetration:fit.penetration,gap:fit.gap}
+}
 function idleAction(g,mood,elapsed,random=Math.random,remaining=Infinity){
  // Measure quiet time from release. Exclude starts that would straddle the
  // next mood boundary, carrying the rest clock through that boundary.
@@ -336,7 +416,7 @@ function idleAction(g,mood,elapsed,random=Math.random,remaining=Infinity){
   g.lastAction=g.action;g.action='';g.index=-1;g.age=0;g.next=delay();
  }
  if(!g.action&&g.age>=g.next){
-  let pool={happy:['pose','pose','pose','stretch','tap','scratchBack'],neutral:['look','look','fold','hips'],sad:['sigh','scratchHead','fidget','glance'],crying:['sob','shiver','sniff']}[mood];
+  let pool={happy:['pose','pose','pose','stretch','tap','scratchBack'],neutral:['look','look','fold','hips'],sad:['sigh','scratchHead'],crying:['sob','shiver','sniff']}[mood];
   let options=pool.filter(x=>x!==g.lastAction||x==='pose');
   g.action=options[Math.floor(random()*options.length)];g.age=0;g.side=random()<.5?0:1;
   let ids=idlePoses.map((_,i)=>i).filter(i=>i!==g.last&&(g.action==='stretch'?!idlePoses[i][8]:idlePoses[i][8]));
@@ -1656,7 +1736,7 @@ function stationGeometry(body,q,load){
  return {positions:new Float32Array(P),normals:new Float32Array(N),colors:new Float32Array(C),indices:new Uint16Array(I),plateParts,mechanics,hairCylinders,hairBoxes};
 }
 
-root.VYVU_LITE={idleAction,axisMatrix,mul4,idlePoses,idleContactFit,idleRest,idleJoint,stableLift,armDelta,avatarHeads,avatarEyes,avatarBrows,avatarMouths,avatarNoses,avatarBeards,avatarMoustaches,avatarPalettes,avatarExpressionStep,avatarHeadSurface,avatarFacialMesh,cableAttachmentStep,workoutCatalog,stationGrip,stationPose,stationGeometry,squatDock,dumbbellDock,floorGripAxis,benchPreparation,benchStages,gripOptions,gripSelection,configureGrip,curlAnchor,isFocusedSetup,setupClip,setupSample,rotationAxisAngle,ragdollBox,interactiveStep,blendHeld,equipmentMix,motionFrame,motionClip,motionSample,motionValidation,squatAttachment,rowWalkoutDistance,avatarFocus,movementProfile,compoundShapes,compoundBodyContact,environmentContact,gripConstraint,solveHeldGroup,benchDumbbellZ,benchApproachZ,benchLayout,benchLift,benchSurfaceLift,rackBar,plannedEquipment,shiftFrame,squatWalkout,approachPose,barSetup,walkDuration,morphPlan,morphGeometry,morphNormals,surfaceCorrespondence,bodyHulls,equipmentContact,safeEquipment,physicalDrop,createRagdoll,ragdollImpulse,stepRagdoll,ragdollPose,benchFit,impactFrame,releaseFloor,releaseContact,rackTransform,releasedArm,squatSetup,loadedFrame,formGripX,formFloor,setupTiming,dumbbellSetup,exerciseNames,exerciseGear,exerciseFrame,exerciseArms,exercisePoint,balanceResponse,armIK,stationMesh,build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform,torsoX,contactDepth,contactPose,equipmentTypes,equipmentSpec,equipmentMesh,gripPosition,pickupPlan,equipmentInstances,equipmentFrame,pickupProgress,dropStep,barForward,torsoFront,pickupLeg,pickupDeform,wristPosition,handMesh,gripAxes,shaftAt,wristObject,weightDepth,solveDumbbell,gripPull,barRange,handBasis,detailAtlas,surfaceProfile,surfaceFlow};
+root.VYVU_LITE={idleMode,idleSit,seatedFloor,idleFaceContact,idleAction,axisMatrix,mul4,idlePoses,idleContactFit,idleRest,idleJoint,stableLift,armDelta,avatarHeads,avatarEyes,avatarBrows,avatarMouths,avatarNoses,avatarBeards,avatarMoustaches,avatarPalettes,avatarExpressionStep,avatarHeadSurface,avatarFacialMesh,cableAttachmentStep,workoutCatalog,stationGrip,stationPose,stationGeometry,squatDock,dumbbellDock,floorGripAxis,benchPreparation,benchStages,gripOptions,gripSelection,configureGrip,curlAnchor,isFocusedSetup,setupClip,setupSample,rotationAxisAngle,ragdollBox,interactiveStep,blendHeld,equipmentMix,motionFrame,motionClip,motionSample,motionValidation,squatAttachment,rowWalkoutDistance,avatarFocus,movementProfile,compoundShapes,compoundBodyContact,environmentContact,gripConstraint,solveHeldGroup,benchDumbbellZ,benchApproachZ,benchLayout,benchLift,benchSurfaceLift,rackBar,plannedEquipment,shiftFrame,squatWalkout,approachPose,barSetup,walkDuration,morphPlan,morphGeometry,morphNormals,surfaceCorrespondence,bodyHulls,equipmentContact,safeEquipment,physicalDrop,createRagdoll,ragdollImpulse,stepRagdoll,ragdollPose,benchFit,impactFrame,releaseFloor,releaseContact,rackTransform,releasedArm,squatSetup,loadedFrame,formGripX,formFloor,setupTiming,dumbbellSetup,exerciseNames,exerciseGear,exerciseFrame,exerciseArms,exercisePoint,balanceResponse,armIK,stationMesh,build,params,presets,hairMesh,poseMatrices,poseVertex,compactY,transform,torsoX,contactDepth,contactPose,equipmentTypes,equipmentSpec,equipmentMesh,gripPosition,pickupPlan,equipmentInstances,equipmentFrame,pickupProgress,dropStep,barForward,torsoFront,pickupLeg,pickupDeform,wristPosition,handMesh,gripAxes,shaftAt,wristObject,weightDepth,solveDumbbell,gripPull,barRange,handBasis,detailAtlas,surfaceProfile,surfaceFlow};
 })(globalThis);
 </script>
 <script>
@@ -1676,7 +1756,7 @@ const avatarChoice={head:0,eye:0,brow:0,mouth:0,nose:0,beard:0,moustache:0};
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 const paletteKey={skin:'skin',hair:'hair',eyeColor:'eye',lip:'lip',browColor:'facial',beardColor:'facial',moustacheColor:'facial'};const defaultAvatarColours={skin:'#c58d69',hair:'#49342d',eyeColor:'#704630',lip:'#a95f55',browColor:'#513a31',beardColor:'#513a31',moustacheColor:'#513a31'};let avatarColours={...defaultAvatarColours};
 function appearanceTarget(){let h=engine.avatarHeads[avatarChoice.head],colors=Object.fromEntries(Object.entries(paletteKey).map(([k,v])=>[k,rgb(avatarColours[k])]));return {visibility:[h.visibility??1],shape:h.shape.slice(),detail:h.detail.slice(),nose:engine.avatarNoses[avatarChoice.nose].slice(1),eyes:h.anchors.slice(0,4),mouth:h.anchors.slice(4),eye:engine.avatarEyes[avatarChoice.eye].slice(1).map((v,i)=>i<2?v*1.13:v),brow:engine.avatarBrows[avatarChoice.brow].slice(1),lips:engine.avatarMouths[avatarChoice.mouth].slice(1).map((v,i)=>i===0?v*1.08:v),...colors}}
-let shownArms=[],idlePaths=[{},{}],idleFlex=0,idleWeight=0,idlePosture=[0,0,0,0,0],idleGesture={mood:null,age:0,index:-1},idleHandClose=[0,0],idleTwist=[0,0];let appearanceCurrent=appearanceTarget(),expressionState={value:[0,0,0,0],fatigue:0,target:[0,0,0,0],moving:false},blinkDue=0,blinkStart=-1,blinkTimer=0,expressionLast=0;
+let modeState={},seatAmount=0,standBeforeLift=null,shownArms=[],idlePaths=[{},{}],idleFlex=0,idleWeight=0,idlePosture=[0,0,0,0,0],idleGesture={mood:null,age:0,index:-1},idleHandClose=[0,0],idleTwist=[0,0];let appearanceCurrent=appearanceTarget(),expressionState={value:[0,0,0,0],fatigue:0,target:[0,0,0,0],moving:false},blinkDue=0,blinkStart=-1,blinkTimer=0,expressionLast=0;
 let surfaceMode=1,surfaceBlend=[1,0,1],surfaceTarget=[1,0,1],surfacePump=[0,0,0,0],strainMemory=[0,0,0],profile=null,surfaceMoving=false,surfaceBlendMoving=false,surfaceTimer=0;
 let surfaceButtons=['surfaceStudio','surfaceSkin','surfaceFlow','surfacePlain'];view.dataset.surface='skin';
 function setSurface(k){surfaceMode=k;surfaceTarget=[[0,0,1],[1,0,1],[0,1,1],[0,0,0]][k].slice();surfaceButtons.forEach((id,i)=>$(id).setAttribute('aria-pressed',i===k));$('flowLegend').className='flow-legend'+(k===2?' active':'');$('flowLegend').setAttribute('aria-hidden',k!==2);view.dataset.surface=['studio','skin','flow','plain'][k];if(windowUI)cycleFace('styleCycle',['Studio','Skin','Flow','Plain'][k],styleIcons[k]);requestDraw()}
@@ -1894,12 +1974,12 @@ function equipmentLabels(){if(workoutCategory!=='free'){stationLabels();return}f
 function uploadEquipment(){if(!body||!gl||lost)return;activeClip=null;routeCache.clear();routeKey=null;formState=[null,null];formCache.clear();eqSpec=engine.equipmentSpec(engine.equipmentTypes[eqType],+$('load').value);if(eqType===0){eqMesh=null;eqPlan=null;eqObjects=[];refreshStation();equipmentLabels();return}engine.configureGrip(eqSpec,selectedExercise,gripTypeChoice,gripPositionChoice);let baseGrip=engine.formGripX(body,eqSpec,selectedExercise),gripWidth=2*clamp(baseGrip*(eqType===2?1: eqSpec.gripScale),body.rig.shoulder[0]*.65,body.rig.shoulder[0]+.19);eqMesh=engine.equipmentMesh(eqSpec,gripWidth,body.rig.hand);if(eqType>=2)eqSpec.curlLimit=engine.barRange(body,eqSpec);eqPlan=engine.pickupPlan(body,eqSpec);for(let [k,d] of [['p',eqMesh.positions],['n',eqMesh.normals],['c',eqMesh.colors]]){gl.bindBuffer(gl.ARRAY_BUFFER,eqBuffers[k]);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,eqBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,eqMesh.indices,gl.STATIC_DRAW);if(eqState==='ground')eqObjects=groundObjects();refreshStation();equipmentLabels();view.dataset.equipmentTriangles=eqMesh.indices.length/3;}
 function groundObjects(){if(!eqPlan||!selectedExercise)return [];if(eqSpec.type==='dumbbells')return engine.dumbbellDock(body,eqSpec,selectedExercise);let rack=engine.rackBar(body,eqSpec,selectedExercise);if(rack)return [rack];if(selectedExercise===4)return [engine.squatDock(body,eqSpec)];let F=engine.loadedFrame(body,eqSpec,selectedExercise,0),A=engine.exerciseArms(body,eqSpec,selectedExercise,0,F),r=engine.exercisePoint(body,A[0].pose,1,F.M),l=engine.exercisePoint(body,A[1].pose,-1,F.M);return engine.equipmentInstances(eqSpec,r,l,A[0].curl,currentGrip(A[0].curl),{wr:engine.exercisePoint(body,A[0].pose,1,F.M,true),wl:engine.exercisePoint(body,A[1].pose,-1,F.M,true),pose:worldPose(A[0].pose,1,F.M),poseL:worldPose(A[1].pose,-1,F.M),curlL:A[1].curl})}
 function refreshStation(){if(!body||!stationBuffers)return;station=engine.stationMesh(selectedExercise,eqSpec,eqObjects,body);for(let [k,d] of [['p',station.positions],['n',station.normals],['c',station.colors]]){gl.bindBuffer(gl.ARRAY_BUFFER,stationBuffers[k]);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,stationBuffers.i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,station.indices,gl.STATIC_DRAW)}
-function selectExercise(id){if(workoutCategory!=='free')return;if(id===selectedExercise)return;let prior=eqType||preferredGear;selectedExercise=id;targetPanY=0;playing=false;exercise=0;phase=0;react=Array.from({length:5},spring);for(let i=0;i<engine.exerciseNames.length;i++)$('ex'+i).setAttribute('aria-pressed',i===id);let allowed=engine.exerciseGear[id];chooseEquipment(id?(allowed.includes(prior)?prior:allowed[0]):0);view.dataset.exercise=engine.exerciseNames[id];cycleFace('exerciseCycle',engine.exerciseNames[id],exerciseIcon(id));requestDraw()}
+function selectExercise(id){standBeforeLift=null;if(workoutCategory!=='free')return;if(id===selectedExercise)return;let prior=eqType||preferredGear;selectedExercise=id;targetPanY=0;playing=false;exercise=0;phase=0;react=Array.from({length:5},spring);for(let i=0;i<engine.exerciseNames.length;i++)$('ex'+i).setAttribute('aria-pressed',i===id);let allowed=engine.exerciseGear[id];chooseEquipment(id?(allowed.includes(prior)?prior:allowed[0]):0);view.dataset.exercise=engine.exerciseNames[id];cycleFace('exerciseCycle',engine.exerciseNames[id],exerciseIcon(id));requestDraw()}
 function worldPose(p,sign,M){let f=new Float32Array(p.fore),x=[f[0]*sign,f[1],f[2]];for(let i=0;i<3;i++)f[i]=(M[i]*x[0]+M[i+4]*x[1]+M[i+8]*x[2])*(i===0?sign:1);return {...p,fore:f}}
 function gripAt(p,sign,wrist=false){return engine.exercisePoint(body,p,sign,kinFrame.M,wrist)}
 function chooseEquipment(k){captureScene();rememberPose();repositionClock=k?0:-1;resetEquipmentInteraction();eqType=k;if(k)preferredGear=k;syncGrips();eqState='ground';eqTime=0;eqDrop=[];eqForward=0;let spec=engine.equipmentSpec(engine.equipmentTypes[k],requestedLoad),el=$('load');el.min=spec.min;el.max=spec.max;el.step=spec.step;el.value=spec.load;uploadEquipment();labels();updateWeights();requestDraw()}
 $('equipment').onclick=()=>{if(!selectedExercise||eqState!=='ground')return;let a=engine.exerciseGear[selectedExercise];chooseEquipment(a[(a.indexOf(eqType)+1)%a.length])};
-$('pickup').onclick=()=>{if(!selectedExercise||!eqType||!body||!eqPlan)return;if(eqState==='ground'){if(repositionClock>=0||weightGrab?.free||sceneGrab)return;if(idleWeight>.001)rememberPose();if(eqDrop.length){captureScene();rememberPose();releaseArms=[null,null];failPose=null;resetImpact();rackTilt=0;rackFalling=false;eqDrop=[];eqObjects=groundObjects();refreshStation()}ensureClip();if(engine.isFocusedSetup(eqSpec,selectedExercise))preparedPose(0);playing=false;exercise=0;phase=0;eqState='picking';eqTime=engine.walkDuration;previousHeldFrame=null;held=[false,false];eqDrop=[];barSlip=0;}else if(eqState==='held'){captureRelease(0);captureRelease(1);failPose=kinFrame;releaseClock=0;playing=false;exercise=0;eqState='dropping';eqDrop=eqObjects.map((o,i)=>eqSpec.type==='dumbbells'&&!held[i]&&eqDrop[i]?eqDrop[i]:droppedObject(o,i));held=[false,false];barSlip=0;}equipmentLabels();requestDraw()};
+$('pickup').onclick=()=>{if(!selectedExercise||!eqType||!body||!eqPlan)return;if(eqState==='ground'){if(repositionClock>=0||weightGrab?.free||sceneGrab)return;if(seatAmount>.001){standBeforeLift=$('pickup').onclick;requestDraw();return}if(idleWeight>.001)rememberPose();if(eqDrop.length){captureScene();rememberPose();releaseArms=[null,null];failPose=null;resetImpact();rackTilt=0;rackFalling=false;eqDrop=[];eqObjects=groundObjects();refreshStation()}ensureClip();if(engine.isFocusedSetup(eqSpec,selectedExercise))preparedPose(0);playing=false;exercise=0;phase=0;eqState='picking';eqTime=engine.walkDuration;previousHeldFrame=null;held=[false,false];eqDrop=[];barSlip=0;}else if(eqState==='held'){captureRelease(0);captureRelease(1);failPose=kinFrame;releaseClock=0;playing=false;exercise=0;eqState='dropping';eqDrop=eqObjects.map((o,i)=>eqSpec.type==='dumbbells'&&!held[i]&&eqDrop[i]?eqDrop[i]:droppedObject(o,i));held=[false,false];barSlip=0;}equipmentLabels();requestDraw()};
 const gripTitle=k=>k[0].toUpperCase()+k.slice(1);
 function syncGrips(){let q=engine.gripSelection(selectedExercise,eqType,gripTypeChoice,gripPositionChoice);gripTypeChoice=q.type;gripPositionChoice=q.position;
  cycleFace('gripMode',gripTitle(q.type),gripIcon(['auto','underhand','overhand'].indexOf(q.type)));cycleFace('gripPosition',gripTitle(q.position),q.position==='auto'?svg(path('M3 12h18M7 8v8m10-8v8M3 6h18')):gripIcon(['auto','unused','unused','neutral','close','wide'].indexOf(q.position)));$('gripMode').setAttribute('aria-label','Grip type: '+gripTitle(q.type));$('gripPosition').setAttribute('aria-label','Grip position: '+gripTitle(q.position));
@@ -2018,16 +2098,33 @@ if(workoutCategory!=='free'){let q=stationTick(dt);let blend=poseBlend(q.frame,q
 let idleAllowed=!ragdoll&&!poseTransition&&repositionClock<0&&(workoutCategory==='free'?eqState==='ground'&&!eqDrop.length:stationState==='ground'),idleGoal=idleAllowed?1:0;
 idleWeight=idleAllowed?idleWeight+(1-idleWeight)*(1-Math.exp(-dt*7)):0;
 let idleMood=expressionState.mood||'neutral',clock=now*.001,cry=expressionState.tear||0,crying=idleMood==='sad'&&expressionState.restAge>=180,happy=idleMood==='happy'?1:0,sad=idleMood==='sad'?1:0,angry=expressionState.anger||0,breath=Math.sin(clock*(crying?4.1:sad?1.5:happy?2.3:1.15));
-let g=idleGesture,chosenTilt=0,glance=0,nod=0,shrug=0;idleFlex=0;
+let g=idleGesture,chosenTilt=0,glance=0,nod=0,shrug=0,pitchBias=0,faceCover=0;idleFlex=0;
 if(idleAllowed){
- engine.idleAction(g,crying?'crying':idleMood,expressionLast?clamp((now-expressionLast)/1000,.001,.35):dt,Math.random,expressionState.nextMood);
- let {action,age:t,u,index,side:i}=g,chosen=index>=0?engine.idlePoses[index]:null;
+ const elapsed=expressionLast?clamp((now-expressionLast)/1000,.001,.35):dt;
+ const mood=crying?'crying':idleMood,im=engine.idleMode(modeState,mood,expressionLast?Math.max(0,(now-expressionLast)/1000):dt,expressionState.completed);
+ if(happy||sad&&!crying)engine.idleAction(g,mood,elapsed,Math.random,happy?expressionState.nextMood:Math.min(expressionState.nextMood??Infinity,30-im.age));
+ else Object.assign(g,{mood:null,action:'',index:-1,u:0,flex:0});
+ let {action,age:t,u,index,side:i}=g;
+ if(!happy){
+  if(!sad||crying||!action){action=im.name;t=im.age;u=im.weight;i=0}
+ }
+ if(standBeforeLift){action='relaxed';u=0;index=-1}
+ let chosen=index>=0?engine.idlePoses[index]:null;
+ let sitGoal=action==='seatedCry'?u:0;
+ seatAmount+=clamp(sitGoal-seatAmount,-dt*.66,dt*.66);
+ if(seatAmount>.0001)kinFrame=engine.idleSit(body,seatAmount,clock,breath);
+ view.dataset.idleMode=happy?'happy':standBeforeLift?'relaxed':im.name;view.dataset.seated=seatAmount.toFixed(3);
+
  let S=body.rig.shoulder,H=body.rig.hand,L=Math.hypot(...S.map((v,k)=>v-body.rig.elbow[k]))+Math.hypot(...body.rig.elbow.map((v,k)=>v-body.rig.grip[k]));
  let rel=(x,y,z)=>[(x-S[0])/L,(y-S[1])/L,z/L],beat=Math.sin(t*14),sign=i?-1:1;
  let rest=engine.idleRest(body,clock,happy,breath,1-u);
  let targets=[null,null],base=[.55,-1,-.12],hints=[base,base],close=[.18,.18],twist=[0,0],out=[1,-.42,-.24];
  if(happy){let swing=Math.sin(clock*3.72+.19*Math.sin(clock*1.86));shrug=-.012*swing*(1-u);nod=.027*swing*(1-u);close.fill(.24+.09*swing);twist.fill(.14*swing)}
  let hipY=S[1]-.64*L,hip=rel(Math.max(.12,engine.torsoX(body.collider,hipY,.06))+H.palmDepth+.018,hipY,.074);
+ if(sad&&!crying){
+  if(im.name==='lookUp'){pitchBias=-.22*im.weight;nod=-.51*im.weight;glance=.06*Math.sin(clock*.65)*im.weight;shrug=.008*im.weight}
+  else {pitchBias=.048*im.weight;glance=(.41*Math.sin(clock*.62)+.10*Math.sin(clock*1.16))*im.weight;nod=.035*Math.sin(clock*.94)*im.weight}
+ }
  if(chosen){
   targets=chosen.slice(1,3).map(q=>q[1]===-.62?hip:q.slice());hints=chosen.slice(3,5);chosenTilt=chosen[5]*u;
   idleFlex=g.flex*idleWeight;
@@ -2044,9 +2141,23 @@ if(idleAllowed){
    }
   }
   nod=(index===7?.18:.036)*g.flex;shrug=-.018*g.flex;
+ }else if(action==='lookUp'){
+  pitchBias=-.22*u;nod=-.51*u;glance=.06*Math.sin(clock*.65)*u;shrug=.008*u
+ }else if(action==='sadScan'){
+  pitchBias=.048*u;glance=(.41*Math.sin(clock*.62)+.10*Math.sin(clock*1.16))*u;nod=.035*Math.sin(clock*.94)*u
+ }else if(action==='headHands'){
+  faceCover=u;nod=.22*u;glance=-.025*Math.sin(clock*3.1)*u;
+  let headTarget=(.19+nod+.016*Math.sin(clock*.73)+.034*Math.sin(clock*5.1))*idleWeight;let tilt=idlePosture[2]+(headTarget-idlePosture[2])*(1-Math.exp(-dt*5));
+  let fit=engine.idleFaceContact(body,avatarChoice.head,tilt),p=fit.point;
+  targets=[rel(...p),rel(...p)];hints=[[1,-.76,.76],[1,-.76,.76]];twist=[fit.twist,fit.twist];close=[.12,.12];
+ }else if(action==='seatedCry'){
+  // Fists loosely huddle alongside knees. The rocking is driven by the
+  // seated torso transform, so the legs, hands and hair follow it.
+  let y=S[1]-.69*L,z=Math.max(.20,engine.torsoFront(body,y)+H.palmDepth+.05);
+  targets=[rel(S[0]+.04,y,z),rel(S[0]+.04,y,z)];hints=[[1,-.5,.52],[1,-.5,.52]];twist=[.22,.22];nod=.06*u
  }else if(action==='hips'){targets=[hip,hip];hints=[out,out];twist=[.34,.34]}
- else if(action==='fold'||action==='fidget'){
-  let fold=action==='fold',bulk=clamp((body.rig.grip[0]-S[0]-.13)/.16,0,1),fit=engine.idleContactFit(body,fold,bulk,L),y=fit.y;
+ else if(action==='fold'){
+  let fold=true,bulk=clamp((body.rig.grip[0]-S[0]-.13)/.16,0,1),fit=engine.idleContactFit(body,fold,bulk,L),y=fit.y;
   for(let j=0;j<2;j++){
    let dir=j===i?1:-1,Y=y+dir*(fold?.047:.008+.008*beat);
    let z=Math.max(engine.torsoFront(body,Y),engine.torsoFront(body,Y+.055))+.065;
@@ -2061,14 +2172,14 @@ if(idleAllowed){
   let legs=kinFrame.legs.slice(),a=.24*u*(.5-.5*Math.cos(t*10)),ankle=body.rig.leg.ankle;
   legs[i]={...legs[i],footM:engine.mul4(legs[i].footM||engine.equipmentFrame({pos:legs[i].foot}),engine.axisMatrix([1,0,0],-a,[0,.012,ankle[2]-.045]))};kinFrame={...kinFrame,legs};chosenTilt=sign*.047*u
  }else if(action==='look'||action==='glance'){glance=sign*u*(action==='look'?.49:.25);nod=action==='look'?-.11*u:.08*u}
- else if(action==='sigh'||action==='sob'||action==='sniff'){nod=u*(action==='sigh'?.094:.068*Math.sin(t*(action==='sob'?9:5)));shrug=-.023*u*Math.abs(Math.sin(t*5))}
+ else if(action==='sigh'||action==='sob'||action==='sniff'){nod+=u*(action==='sigh'?.094:.068*Math.sin(t*(action==='sob'?9:5)));shrug+=-.023*u*Math.abs(Math.sin(t*5))}
  else if(action==='shiver'){chosenTilt=.018*u*beat;shrug=-.011*u*beat}
  let a=1-Math.exp(-dt*15);
- for(let j=0;j<2;j++){idleHandClose[j]=crying?1:targets[j] ? .17+(close[j]-.17)*u : close[j];idleTwist[j]+=(twist[j]*(targets[j]?u:1)-idleTwist[j])*a}
+ for(let j=0;j<2;j++){idleHandClose[j]=crying?1-.88*faceCover:targets[j] ? .17+(close[j]-.17)*u : close[j];idleTwist[j]+=(twist[j]*(targets[j]?u:1)-idleTwist[j])*a}
  let posed=arms.map((arm,i)=>({...arm,hint:hints[i],pose:engine.idleJoint(body,idlePaths[i],shownArms[i],rest,targets[i],hints[i],u,dt,i?-1:1),curl:0}));
  arms=posed;lastArms=arms;pose=arms[0].pose;poseL=arms[1].pose;view.dataset.idlePose=u>0?(chosen?chosen[0]:action):g.mood;
 }else{
- g.mood=null;idleTwist.fill(0);idleHandClose.fill(0);view.dataset.idlePose='';
+ if(expressionState.active)modeState={};seatAmount=0;g.mood=null;idleTwist.fill(0);idleHandClose.fill(0);view.dataset.idlePose='';
  if(!ragdoll&&!eqDrop.length){
   arms=arms.map((arm,i)=>({...arm,pose:engine.stableLift(body.rig,shownArms[i],arm.pose,dt,held[i]||!!stationVisual||eqState==='held')}));
   pose=arms[0].pose;poseL=arms[1].pose;
@@ -2076,9 +2187,10 @@ if(idleAllowed){
 }
 shownArms=ragdoll?[]:[pose,poseL];
 view.dataset.flex=idleFlex.toFixed(2);$('randomAvatar').disabled=!!(eqState!=='ground'||stationState!=='ground'||ragdoll||repositionClock>=0);
-let idleTarget=[((crying?.15:sad?.09:happy?-.012+.032*(1-(g.u||0))*Math.sin(clock*3.72):.012)+.014*breath+.014*angry)*idleWeight,(chosenTilt+.018*Math.sin(clock*(happy?1.6:.65)))*idleWeight,(nod+(crying?.19:sad?.11:happy?-.035:.025)+.016*Math.sin(clock*.73)+(crying?.034*Math.sin(clock*5.1):0))*idleWeight,(glance+(!sad&&!happy?.17*Math.sin(clock*.58):happy?.07*Math.sin(clock):.025*Math.sin(clock*.6)))*idleWeight,(shrug+(crying?.064:sad?.041:happy?-.012:.014))*idleWeight];
+if(standBeforeLift&&seatAmount<.001){let resume=standBeforeLift;standBeforeLift=null;modeState.age=30;setTimeout(()=>{if(eqState==='ground'&&stationState==='ground')resume()},0)}
+let idleTarget=[((crying?.15:sad?.09:happy?-.012+.032*(1-(g.u||0))*Math.sin(clock*3.72):.012)+pitchBias+.014*breath+.014*angry)*idleWeight*(1-seatAmount),(chosenTilt+.018*Math.sin(clock*(happy?1.6:.65)))*idleWeight,(nod+(crying?.19:sad?.11:happy?-.035:.025)+.016*Math.sin(clock*.73)+(crying?.034*Math.sin(clock*5.1):0))*idleWeight,(glance+(!sad&&!happy?.17*Math.sin(clock*.58):happy?.07*Math.sin(clock):.025*Math.sin(clock*.6)))*idleWeight,(shrug+(crying?.064:sad?.041:happy?-.012:.014))*idleWeight];
 idlePosture=idleAllowed?idlePosture.map((v,i)=>v+(idleTarget[i]-v)*(1-Math.exp(-dt*5))):[0,0,0,0,0];
-if(idleAllowed&&idleWeight>.001){let [pitch,roll,head,look,shoulderDrop]=idlePosture,M=kinFrame.M,cp=Math.cos(pitch),sp=Math.sin(pitch),crr=Math.cos(roll),sr=Math.sin(roll),hip=[0,.61,0],drop=1-shoulderDrop,R=[crr,sr*cp,sr*sp,0,-sr*drop,crr*cp*drop,crr*sp*drop,0,0,-sp,cp,0,hip[0]+sr*hip[1]*drop,hip[1]-crr*cp*hip[1]*drop,-crr*sp*hip[1]*drop,1],Q=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)Q[col*4+row]+=M[k*4+row]*R[col*4+k];kinFrame={...kinFrame,M:Q,headTilt:(kinFrame.headTilt||0)+head,headYaw:look}}
+if(idleAllowed&&idleWeight>.001){let [pitch,roll,head,look,shoulderDrop]=idlePosture;roll*=1-seatAmount;shoulderDrop*=1-seatAmount;look*=1-faceCover;let M=kinFrame.M,cp=Math.cos(pitch),sp=Math.sin(pitch),crr=Math.cos(roll),sr=Math.sin(roll),hip=[0,.61,0],drop=1-shoulderDrop,R=[crr,sr*cp,sr*sp,0,-sr*drop,crr*cp*drop,crr*sp*drop,0,0,-sp,cp,0,hip[0]+sr*hip[1]*drop,hip[1]-crr*cp*hip[1]*drop,-crr*sp*hip[1]*drop,1],Q=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)Q[col*4+row]+=M[k*4+row]*R[col*4+k];kinFrame={...kinFrame,M:Q,headTilt:(kinFrame.headTilt||0)+head,headYaw:look}}
 if(mode!=='grab'){let focus=engine.avatarFocus(body,kinFrame,arms);pivotGoal=focus.center;let g=clamp(1.43/Math.max(.80,focus.height),.83,1.24);if(stationVisual&&workoutCategory!=='free'){let key=stationVisual.key;if(key==='fly')g=Math.min(g,.72);else if(workoutCategory==='cable')g=Math.min(g,.81);else if(workoutCategory==='machine'||key==='pullup'||key==='dip')g=Math.min(g,.91)}autoFrame+=(g-autoFrame)*(1-Math.exp(-dt*3.0));pivotMoving||=Math.abs(g-autoFrame)>.001||pivotGoal.some((v,i)=>Math.abs(v-pivot[i])>.001)}
 view.dataset.ragdoll=ragdoll?(ragdoll.active?'active':'settled'):'off';view.dataset.ragdollIterations=ragdoll?.iterations||0;view.dataset.repositioning=String(repositionClock>=0);view.dataset.setup=eqState==='picking'?(eqTime<engine.walkDuration?'walking':'preparing'):eqState;view.dataset.procedure=setupNow?.stage!=null?['reach','lift','walk-to-bench','sit','thigh-support','recline','press-ready'][setupNow.stage]:eqState;view.dataset.balance=react.map(x=>x.x.toFixed(3)).join(',');view.dataset.footLift=kinFrame.lift.toFixed(3);view.dataset.footing=kinFrame.legs.map(l=>l.ankle[1].toFixed(3)).join(',');view.dataset.playing=String(workoutCategory==='free'?playing:stationState==='held');view.dataset.phase=(workoutCategory==='free'?phase:stationPhase).toFixed(4);if(workoutCategory!=='free'){view.dataset.setup=stationState;view.dataset.procedure=stationState}
 if(renderSize&&(canvas.width!==renderSize[0]||canvas.height!==renderSize[1])){canvas.width=renderSize[0];canvas.height=renderSize[1]}gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);let rect=view.getBoundingClientRect(),aspect=rect.width/Math.max(1,rect.height),sy=.94*zoom;gl.uniform2f(uni.rot,Math.cos(yaw),Math.sin(yaw));gl.uniform2f(uni.scale,sy/aspect,sy);gl.uniform1f(uni.panY,renderPanY(sy));gl.uniform1f(uni.panX,renderPanX(sy,aspect));gl.uniform1f(uni.stature,stature());gl.uniform3f(uni.wobble,lateral.x,vertical.x,depth.x);gl.uniform1f(uni.benchHead,kinFrame.headLift||0);gl.uniform1f(uni.headTilt,kinFrame.headTilt||0);gl.uniform1f(uni.headYaw,kinFrame.headYaw||0);gl.uniform3fv(uni.impactPoint,impactPoint);gl.uniform3f(uni.impactDelta,...impactSpring.map(x=>x.x));gl.uniform1f(uni.impactRadius,ragdoll?Math.max(.002,impactRadius):impactMoving()?impactRadius:0);view.style.setProperty("--floor-y",((1-(renderPanY(sy)-.73*sy))*50).toFixed(3)+"%");gl.uniform3fv(uni.grabPoint,grabPoint);gl.uniform3f(uni.grabDelta,grabSpring[0].x,grabSpring[1].x,grabSpring[2].x);gl.uniform1f(uni.grabRadius,grabRadius);gl.uniform1f(uni.hardFlex,idleFlex);gl.uniform2f(uni.motion,Math.max(cr,curlL),0);gl.uniform1f(uni.sideScale,body.scale);gl.uniform2f(uni.balance,0,0);
@@ -2104,7 +2216,7 @@ function choosePreset(k){blurKick=1;let p=engine.presets[k];for(let id of ["abdo
 document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;strainMemory=[0,0,0];surfacePump=[0,0,0,0];hairRequested=frame==='female'?hairStyles.indexOf('bun'):hairStyles.indexOf('crop');cycleFace('frameCycle',frame==='female'?'Female':'Male',frameIcon(frame));setPressed('[data-frame]',frame,'frame');queueBuild()});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>choosePreset(b.dataset.preset));
 for(let id of shapeIds){$(id).addEventListener('input',()=>{setPressed('[data-preset]','','preset');focusShape(id);queueBuild()})}
-$('reset').onclick=()=>{if(workoutCategory!=='free')chooseCategory('free');frame='male';hairRequested=1;strainMemory=[0,0,0];surfacePump=[0,0,0,0];$('detailStrength').value=100;$('detailStrengthValue').textContent='100%';setSurface(1);resetAvatarAppearance();eqState='ground';requestedLoad=20;preferredGear=1;gripTypeChoice='auto';gripPositionChoice='auto';selectExercise(0);for(let [id,v] of Object.entries(defaults))$(id).value=v;setPressed('[data-frame]',frame,'frame');choosePreset('balanced');cycleFace('frameCycle','Male',frameIcon('male'));grabRadius=.20;targetYaw=-.19;targetZoom=1;targetPanY=0;requestDraw()};
+$('reset').onclick=()=>{standBeforeLift=null;modeState={};seatAmount=0;if(workoutCategory!=='free')chooseCategory('free');frame='male';hairRequested=1;strainMemory=[0,0,0];surfacePump=[0,0,0,0];$('detailStrength').value=100;$('detailStrengthValue').textContent='100%';setSurface(1);resetAvatarAppearance();eqState='ground';requestedLoad=20;preferredGear=1;gripTypeChoice='auto';gripPositionChoice='auto';selectExercise(0);for(let [id,v] of Object.entries(defaults))$(id).value=v;setPressed('[data-frame]',frame,'frame');choosePreset('balanced');cycleFace('frameCycle','Male',frameIcon('male'));grabRadius=.20;targetYaw=-.19;targetZoom=1;targetPanY=0;requestDraw()};
 function z(v){if(mode==='grab')return;targetZoom=Math.max(.37,Math.min(2.3,v));requestDraw()}
 $('zoomIn').onclick=()=>z(targetZoom*1.16);$('zoomOut').onclick=()=>z(targetZoom/1.16);$('resetView').onclick=()=>{if(mode==='grab')return;targetYaw=-.19;targetZoom=1;targetPanY=0;requestDraw()};
 for(let id of physicsIds)$(id).addEventListener('input',()=>{if(id==='grabSize')grabRadius=+$('grabSize').value;if(id==='grabSize'||id==='grabPower'){guideAdjust=true;clearTimeout(guideTimer);if(!guideSettingHeld)guideTimer=setTimeout(()=>{guideAdjust=false;requestDraw()},450);requestDraw()}if(id==='load'&&workoutCategory!=='free'&&workoutCategory!=='calisthenic'){if(workoutCategory==='machine'&&stationVisual&&!stationPlateFade)stationPlateFade={old:engine.stationGeometry(body,stationVisual,stationLoad.machine),age:0};if(stationPlateFade)stationPlateFade.age=0;stationLoad[workoutCategory]=+$('load').value;stationLabels()}if(id==='load'&&eqType){if(eqState!=='ground')return;requestedLoad=+$('load').value;captureScene(true);if(eqState==='dropping'||eqState==='picking'){eqState='ground';eqTime=0;eqObjects=[];resetEquipmentInteraction()}uploadEquipment();plateNewKeys=new Set((eqMesh?.plateParts||[]).map(p=>p.key));plateAlpha=new Map([...plateNewKeys].map(k=>[k,plateAlpha.get(k)||0]))}labels();updateWeights();requestDraw()});
@@ -2153,13 +2265,13 @@ function stationLabels(){let d=engine.workoutCatalog[workoutCategory][stationInd
  view.dataset.workoutCategory=workoutCategory;view.dataset.exercise=d.name;view.dataset.gripType=g.type;view.dataset.gripPosition=g.position;view.dataset.stationState=stationState;view.dataset.equipmentState=stationState;
 }
 function stationCapture(){stationDrag=null;cableAttachment=null;stationMeshCache=null;stationPlateFade=null;if(stationVisual&&body){stationPrevious={mesh:engine.stationGeometry(body,stationVisual,stationLoad[workoutCategory]||0),age:0};stationVisual=null}}
-function chooseCategory(category){if(category===workoutCategory)return;stationCapture();if(workoutCategory==='free'){selectExercise(0);if(eqType)chooseEquipment(0)}else{rememberPose();stationState='ground';stationStage=stationPhase=stationRep=0;playing=false}
+function chooseCategory(category){standBeforeLift=null;if(category===workoutCategory)return;stationCapture();if(workoutCategory==='free'){selectExercise(0);if(eqType)chooseEquipment(0)}else{rememberPose();stationState='ground';stationStage=stationPhase=stationRep=0;playing=false}
  workoutCategory=category;stationIndex=0;stationGripType=stationGripStyle='auto';stationFade=0;blurKick=1;
  cycleFace('categoryCycle',gripTitle(category),categoryIcon(category));view.dataset.workoutCategory=category;
  if(category==='free'){selectExercise(1);equipmentLabels()}else{stationLabels();labels();updateWeights()}requestDraw()}
 function changeStation(){stationCapture();rememberPose();stationState='ground';stationStage=stationPhase=stationRep=0;playing=false;stationIndex=(stationIndex+1)%engine.workoutCatalog[workoutCategory].length;stationGripType=stationGripStyle='auto';stationFade=0;blurKick=1;stationLabels();requestDraw()}
 function changeStationGrip(which){if(stationState!=='ground')return;let g=stationSelection();stationCapture();stationFade=0;if(which==='type')stationGripType=g.types[(g.types.indexOf(g.type)+1)%g.types.length];else stationGripStyle=g.positions[(g.positions.indexOf(g.position)+1)%g.positions.length];stationLabels();requestDraw()}
-function stationMotion(){stationDrag=null;if(stationState==='ground'){if(idleWeight>.001)rememberPose();stationState='picking';stationStage=stationPhase=stationRep=0;playing=false}else if(stationState==='held'||stationState==='picking'){stationState='returning';stationReturnRep=stationRep;stationReturnClock=0;playing=false}stationLabels();requestDraw()}
+function stationMotion(){stationDrag=null;if(stationState==='ground'){if(seatAmount>.001){standBeforeLift=stationMotion;requestDraw();return}if(idleWeight>.001)rememberPose();stationState='picking';stationStage=stationPhase=stationRep=0;playing=false}else if(stationState==='held'||stationState==='picking'){stationState='returning';stationReturnRep=stationRep;stationReturnClock=0;playing=false}stationLabels();requestDraw()}
 function stationTick(dt){if(workoutCategory==='free')return null;
  const duration=engine.workoutCatalog[workoutCategory][stationIndex].seated?3.6:3.2;
  if(stationState==='picking'){if(!(workoutCategory==='cable'&&stationStage===0&&cableAttachment?.active))stationStage=Math.min(1,stationStage+dt/duration);if(stationStage>=1){stationState='held';playing=true;stationLabels()}}
