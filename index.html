@@ -42,7 +42,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-
 .slider-row,.slider-row.two,.slider-row.one{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:550px}
 </style>
 </head>
-<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.44</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
+<body><main id="app"><header><strong>VYVU</strong><small>LITE 0.45</small></header><section class="studio" id="studio"><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
 <div class="stats"><div class="stat"><span class="swatch" style="background:var(--lean)"></span>Fat-free <b id="lean">80%</b></div><div class="stat"><span class="swatch" style="background:var(--fat)"></span>Fat <b id="fat">20%</b></div></div><div class="stats" id="components"></div>
@@ -349,16 +349,16 @@ function idleSit(body,amount,clock,breath){
   // Keep the knees high and separated with an upward, outward pole.
   // Shorter foot reach leaves enough leg length to form a raised knee.
   let thickness=Math.max(.055,body.rig.leg.hip[0]*.65,torsoX(body.collider,.50,0)-r.hip[0]);
-  let spread=clamp(thickness*.65,.045,.145),legLen=Math.hypot(...sub3(r.knee,r.hip))+Math.hypot(...sub3(r.ankle,r.knee));
-  let feet=[1,-1].map(sign=>[sign*(r.ankle[0]+spread*a),r.ankle[1],r.ankle[2]+legLen*.39*a]);
-  return stationFrame(body,drop*a,mix(0,rock,a),-.063*a,feet,0,0,0,a)
+  let spread=clamp(thickness*.50,.035,.115),legLen=Math.hypot(...sub3(r.knee,r.hip))+Math.hypot(...sub3(r.ankle,r.knee));
+  let feet=[1,-1].map(sign=>[sign*(r.ankle[0]+spread*a),r.ankle[1],r.ankle[2]+legLen*.55*a]);
+  return stationFrame(body,drop*a,mix(0,rock,a),-.095*a,feet,0,0,0,a)
  }
  if(!fit){
   let lo=.28,hi=.60;
-  for(let i=0;i<12;i++){let d=(lo+hi)/2,F=frame(1,d,.12);if(seatedFloor(body,F)>.012)lo=d;else hi=d}
+  for(let i=0;i<12;i++){let d=(lo+hi)/2,F=frame(1,d,-.10);if(seatedFloor(body,F)>.012)lo=d;else hi=d}
   body._seatFit=fit=(lo+hi)/2;
  }
- let rock=.12+.12*Math.sin(clock*2.35)+.016*breath,F=frame(amount,fit,rock);
+ let rock=-.10+.10*Math.sin(clock*2.35)+.016*breath,F=frame(amount,fit,rock);
  // Correct for shifting contact while rocking. The feet stay on the floor.
  let floor=seatedFloor(body,F);
  if(floor<.006)F=frame(amount,Math.max(0,fit-(.006-floor)/Math.max(.05,amount)),rock);
@@ -1443,7 +1443,7 @@ function stationGrip(category,index,type='auto',position='auto'){
 }
 function stationFrame(body,drop,hinge,z,feet,raise=0,lateral=0,footPitch=0,seated=0){
  let rig=body.rig.leg,M=axisMatrix([1,0,0],hinge,[0,.65,0]);M[13]+=raise-drop;M[14]+=z;M[12]+=lateral;
- let legs=[1,-1].map((sign,i)=>{let P=rig.hip.slice(),K=rig.knee.slice(),A=rig.ankle.slice();for(let q of [P,K,A])q[0]*=sign;let hip=transform(M,P),foot=feet?feet[i]:add3(A,[lateral,raise,z]),ik=jointIK(hip,foot,Math.hypot(...sub3(K,P)),Math.hypot(...sub3(A,K)),[sign*.40*seated,seated,1-seated]),offset=sub3(ik.end,A),footM=axisMatrix([1,0,0],footPitch,A);footM.set(add3(Array.from(footM.slice(12,15)),offset),12);return {upper:boneMap(P,K,hip,ik.joint),lower:boneMap(K,A,ik.joint,ik.end),foot:offset,footM,ankle:ik.end,knee:ik.joint,hip}});
+ let legs=[1,-1].map((sign,i)=>{let P=rig.hip.slice(),K=rig.knee.slice(),A=rig.ankle.slice();for(let q of [P,K,A])q[0]*=sign;let hip=transform(M,P),foot=feet?feet[i]:add3(A,[lateral,raise,z]),ik=jointIK(hip,foot,Math.hypot(...sub3(K,P)),Math.hypot(...sub3(A,K)),[sign*.08*seated,seated,1-.75*seated]),offset=sub3(ik.end,A),footM=axisMatrix([1,0,0],footPitch,A);footM.set(add3(Array.from(footM.slice(12,15)),offset),12);return {upper:boneMap(P,K,hip,ik.joint),lower:boneMap(K,A,ik.joint,ik.end),foot:offset,footM,ankle:ik.end,knee:ik.joint,hip}});
  return {M,legs,roll:0,hinge,lift:raise,bench:false,headLift:0};
 }
 const stationPlanCache=new WeakMap();
@@ -2152,7 +2152,7 @@ if(idleAllowed){
   // seated torso transform, so the legs, hands and hair follow it.
   let M=kinFrame.M;
   targets=kinFrame.legs.map((l,j)=>{
-   let q=[Math.abs(l.knee[0])+.012,l.knee[1]+.035,l.knee[2]+.09],d=q.map((v,k)=>v-M[12+k]);
+   let q=[Math.abs(l.knee[0])+.005,l.knee[1]+.052,l.knee[2]+.035],d=q.map((v,k)=>v-M[12+k]);
    return rel(...[0,4,8].map(k=>d[0]*M[k]+d[1]*M[k+1]+d[2]*M[k+2]))
   });hints=[[.35,-1,-.05],[.35,-1,-.05]];twist=[.22,.22];nod=.06*u
  }else if(action==='hips'){targets=[hip,hip];hints=[out,out];twist=[.34,.34]}
