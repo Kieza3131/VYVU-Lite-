@@ -19,3 +19,7 @@ Cube tool in the regular toolbar; horizontal swipe navigates cyclically, vertica
 All 53 model factories executed; finite positions and normals, matching vertex attributes, nonempty triangles and in-range indices verified. JavaScript syntax checked; mocked WebGL/DOM test passed open, render-buffer upload, both swipe directions and close. Device-level visual testing and exercise rig integration remain outstanding.
 
 Rollback: rollback-v0.54-mesh-library.
+
+## 0.56 geometry audit
+All 53 model factories audited. The gallery camera now puts positive view-space Z nearer the camera; explicit width axes prevent 90-degree twists on sagittal pads. Rounded box bevels, continuous filleted tube sweeps, revolved plate and roller profiles, and crease-aware sourced normals improve real geometry, not just shading. Covered coplanar triangles are discarded and partially covered triangles clipped; final Float32 triangles are checked for winding, duplicate faces and degeneracy. Legacy station meshes get inspection-only bevels while their workout collision and animation geometry stays unchanged. A five-model bounded cache avoids repeating mesh construction on back-swipes. Automated validation: `node mesh-audit.test.js`. Native iPhone visual verification remains pending.
+Rollback: rollback-v0.55-mesh-audit.
