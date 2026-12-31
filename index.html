@@ -1625,7 +1625,7 @@ function stationWork(body,plan,grip,p){
  if(key==='pullup'){
   // Bar remains in front of the face. Body rises behind it, with trailing bent knees.
   let hang=.075,top=Math.min(.34,L*.74);c.raise=hang+top*p;c.hinge=-mix(.075,.055,p);c.z=mix(-.005,.018,p);
-  c.feet=feet0.map((q,i)=>[q[0],q[1]+c.raise+.105+.035*p,q[2]-.16-.055*p]);c.pitch=.15;if(grip.labStyle==='commando')c.yaw=Math.PI*.5;
+  c.feet=feet0.map((q,i)=>[q[0],q[1]+c.raise+.105+.035*p,q[2]-.16-.055*p]);c.pitch=.15;if(grip.labStyle==='commando'){c.yaw=Math.PI*.5;c.z=plan.barZ;c.raise+=.035;c.feet=c.feet.map(v=>add3(v,[0,.035,plan.barZ]))}
   fixed=[[x,plan.barY,plan.barZ+(grip.mode==='neutral'?.065:0)],[-x,plan.barY,plan.barZ+(grip.mode==='neutral'?.065:0)]];hint=[.64,-.95,-.32];axis=grip.mode==='neutral'?[0,0,1]:[1,0,0]
  }
  if(key==='dip'){c.raise=mix(.27,.10,p);c.hinge=mix(.08,.27,p);c.z=mix(-.015,-.045,p);c.feet=feet0.map(q=>[q[0],q[1]+c.raise+.13,q[2]-.21-.06*p]);c.pitch=.16;fixed=[[x,plan.barY,plan.barZ],[-x,plan.barY,plan.barZ]];hint=[.25,-.55,-1];axis=[0,0,1]}
@@ -3482,7 +3482,7 @@ function labMaintain(dt){
 }
 function labStatusUpdate(){
  if(!labRuntime)return;let msg=labRuntime.kind==='unavailable'?'Setup mesh / staging pending':labRuntime.kind==='station'?(stationStage<1?'Preparing…':labRuntime.regrip?'Changing grip…':'Ready · repetitions pending'):eqState==='held'&&!labRuntime.pendingGrip?'Ready · repetitions pending':'Preparing…';
- if(labState.step==='complete'||labState.step==='load'||labState.step==='grip')labPrompt.textContent=labStepNames[labState.step]+' · '+msg;
+ if(labState.step==='complete'||labState.step==='load'||labState.step==='grip'){let label=labStepNames[labState.step]+' · '+msg;if(labPrompt.textContent!==label)labPrompt.textContent=label;}
  view.dataset.labSetup=msg
 }
 function labSyncPreview(){
