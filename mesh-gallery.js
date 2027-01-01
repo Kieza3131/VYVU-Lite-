@@ -114,6 +114,16 @@ orig('ab-wheel','Ab rollout wheel','Core equipment',b=>{b.tube([-.25,.10,0],[.25
 orig('treadmill','Treadmill','Cardio machines',b=>{b.box([0,.10,0],[.82,.18,1.76]);b.box([0,.196,-.07],[.57,.025,1.38],C.belt);for(let j=0;j<28;j++)b.box([0,.210,-.728+j*.048],[.54,.003,.008],j%5===0?C.frame:[.24,.29,.25]);for(let s of [-1,1]){b.box([s*.35,.21,-.05],[.10,.04,1.65],C.rubber);b.beam([s*.35,.18,.66],[s*.31,1.12,.52],.075);b.beam([s*.31,1.08,.52],[s*.31,1.08,.09],.046,.046,C.steel);b.tube([s*.31,1.08,.09],[s*.31,1.08,.28],.028,C.rubber)}b.box([0,.25,.68],[.73,.15,.32]);b.beam([-.31,1.12,.52],[.31,1.12,.52],.09);b.box([0,1.22,.51],[.48,.145,.09],C.rubber);b.box([0,1.24,.460],[.32,.085,.008],C.accent)});
 orig('rowing-ergometer','Rowing ergometer','Cardio machines',b=>{feet(b,0,-.77,.57);feet(b,0,.62,.64);b.beam([0,.15,-.81],[0,.15,.46],.12,.13,C.steel);b.box([0,.26,-.35],[.31,.10,.26],C.pad);b.beam([0,.09,.61],[0,.57,.61],.10);b.tube([-.15,.49,.61],[.15,.49,.61],.27,C.frame,28);b.tube([-.16,.49,.61],[.16,.49,.61],.20,C.rubber,28);for(let s of [-1,1]){b.beam([s*.12,.17,.28],[s*.12,.37,.42],.13,.04,C.rubber);}b.tube([0,.65,.51],[0,.65,.04],.006,C.steel);b.tube([-.21,.65,.04],[.21,.65,.04],.022,C.rubber);b.beam([0,.58,.60],[0,.96,.47],.04);b.box([0,.99,.47],[.21,.13,.055],C.rubber)});
 orig('stationary-bike','Upright stationary bike','Cardio machines',b=>{feet(b,0,-.48,.64);feet(b,0,.45,.64);b.beam([0,.10,-.48],[0,.10,.45],.11);b.ball([0,.36,.08],[.17,.29,.34],C.frame);b.beam([0,.49,-.15],[0,1.0,-.22],.07,.07,C.steel);b.box([0,1.01,-.22],[.28,.08,.30],C.pad);b.beam([0,.45,.30],[0,1.20,.39],.07);b.path([[-.25,1.12,.26],[-.25,1.25,.44],[.25,1.25,.44],[.25,1.12,.26]],.027,C.rubber);b.box([0,1.31,.40],[.19,.12,.065],C.rubber);b.box([0,1.32,.363],[.145,.075,.006],C.accent);for(let s of [-1,1]){b.tube([s*.12,.35,0],[s*.25,.35,0],.022,C.steel);b.beam([s*.23,.35,0],[s*.23,.35+s*.15,0],.035,.035,C.steel);b.box([s*.28,.35+s*.15,0],[.15,.045,.20],C.rubber)}});
+// The new setup-only stations are inspected using the exact live scene mesh.
+for(const [id,name,profile] of [
+ ['stairmill','Stair climbing station','stair'],['stepper','Reciprocating stepper','stepper'],
+ ['elliptical','Elliptical cross trainer','elliptical'],['arc-trainer','Arc trainer','arc'],
+ ['recumbent-bike','Recumbent exercise bike','recumbent'],['air-bike','Fan air bike','airBike'],
+ ['arm-ergometer','Arm ergometer','armErg'],['ski-ergometer','Ski ergometer','skiErg'],
+ ['vertical-climber','Vertical climber','climber'],['manual-wheelchair','Manual wheelchair','wheelchair'],
+ ['heavy-bag','Heavy boxing bag station','bag'],['slide-board','Slide board','slide'],
+ ['seal-row-bench','Elevated seal row bench','seal'],['wall-support','Wall support','wallSit']
+])register(id,name,'Setup stations',()=>E.stationGeometry(B(),E.extendedLabPose(B(),{mode:'neutral',position:'standard',labSpec:{profile,station:'cardio',gear:'none',visible:true,load:0}},1,0),0));
 if(global.VYVU_SOURCED_MESHES){
 register('hex-dumbbell-cc0','Hex dumbbell','Free weights',global.VYVU_SOURCED_MESHES.dumbbell,'CreativeTrio · CC0 1.0 · https://poly.pizza/m/PW9q10xh5g');
 register('compact-treadmill-cc0','Compact treadmill','Cardio machines',global.VYVU_SOURCED_MESHES.treadmill,'CreativeTrio · CC0 1.0 · https://poly.pizza/m/9hYy4Zmk67');
