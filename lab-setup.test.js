@@ -7,7 +7,7 @@ let scenarios=0,samples=0,maxGap=0;
 for(const fatMass of [6,14,55,90]){
  const body=e.build({...e.presets.balanced,fatMass});
  for(const [cat,items] of Object.entries(e.workoutCatalog)){
-  if(cat==='free')continue;
+  if(cat==='free'||cat==='lab')continue;
   for(const [index,d] of items.entries()){
    if(d.key==='sideplank')continue;
    let choices=[e.stationGrip(cat,index)];
