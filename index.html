@@ -125,7 +125,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-
 @media(max-width:480px){#studio:not(.lab-mode)>nav.toolbar:not(.lab-ui){gap:5px;padding-left:7px;padding-right:7px}#studio:not(.lab-mode)>nav.toolbar:not(.lab-ui)>.i-btn{flex:0 1 min(39px,calc((100% - 40px)/9));width: min(39px,calc((100% - 40px)/9));height:auto;min-height:0;min-width:0;aspect-ratio:1}}
 </style>
 </head>
-<body><main id="app"><header><strong>VYVU</strong><div class="header-right"><small>LITE 0.59</small><button id="labToggle" class="i-btn" aria-label="Workout Lab" title="Workout Lab" aria-pressed="false"></button></div></header><section class="studio" id="studio"><div class="lab-title" id="labTitle" aria-hidden="true"><div class="lab-title-content"><h2 id="labTitleText">Workout Lab</h2><div id="labDetails" class="lab-summary" aria-live="polite"></div></div></div><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><section id="meshView" aria-label="Mesh Library" aria-hidden="true" inert tabindex="0"><canvas id="meshCanvas" aria-label="Rotating three-dimensional equipment model"></canvas><div class="mesh-label" aria-live="polite"><strong id="meshName">Mesh Library</strong><span id="meshGroup"></span></div><div class="mesh-footer"><span id="meshNote">Swipe left or right to browse</span><span id="meshCount"></span></div></section><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
+<body><main id="app"><header><strong>VYVU</strong><div class="header-right"><small>LITE 0.60</small><button id="labToggle" class="i-btn" aria-label="Workout Lab" title="Workout Lab" aria-pressed="false"></button></div></header><section class="studio" id="studio"><div class="lab-title" id="labTitle" aria-hidden="true"><div class="lab-title-content"><h2 id="labTitleText">Workout Lab</h2><div id="labDetails" class="lab-summary" aria-live="polite"></div></div></div><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><section id="meshView" aria-label="Mesh Library" aria-hidden="true" inert tabindex="0"><canvas id="meshCanvas" aria-label="Rotating three-dimensional equipment model"></canvas><div class="mesh-label" aria-live="polite"><strong id="meshName">Mesh Library</strong><span id="meshGroup"></span></div><div class="mesh-footer"><span id="meshNote">Swipe left or right to browse</span><span id="meshCount"></span></div></section><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
 <div class="stats"><div class="stat"><span class="swatch" style="background:var(--lean)"></span>Fat-free <b id="lean">80%</b></div><div class="stat"><span class="swatch" style="background:var(--fat)"></span>Fat <b id="fat">20%</b></div></div><div class="stats" id="components"></div>
@@ -1747,8 +1747,8 @@ function stationPose(body,category,index,grip,stage=0,rep=0,settle=0){
   // A compact adjustable crossover: both handles parked on retractable stops.
   let z=-.055,xx=Math.min(P.width+L*.78,.70);dock=mirrored(S[1]-.02,z,xx);approach=offset(standing,-.10);prepare={...approach,hinge:.02};attach=.56;reachStart=.12
  }
- if(P.machine||P.legPress){approach=offset(standing,key==='legpress'?-.42:.75,key==='legpress'?P.width+.64:0);prepare={...B.c};attach=.94;reachStart=.73}
- if(key==='pullup'){approach=offset(standing,-.46);prepare={...B.c,raise:B.c.raise+.025,feet:B.c.feet.map(q=>add3(q,[0,.025,-.025]))};dock=B.ideal;attach=.68;reachStart=.47}
+ if(P.machine||P.legPress){approach=offset(standing,key==='legpress'?-.50:key==='machinerow'?-.62:.38,P.width+.71);prepare={...B.c};attach=.94;reachStart=.73}
+ if(key==='pullup'){approach=offset(standing,-.46);prepare=B.c;dock=B.ideal;attach=.72;reachStart=.46}
  if(key==='dip'){approach=offset(standing,.49);prepare={...B.c};dock=B.ideal;attach=.66;reachStart=.27}
  if(key==='pushup'){approach=standing;let h=1.05,reach=Math.sqrt(Math.max(.025,(L-.075)**2-(x-P.width)**2)),drop=.65+(S[1]-.65)*Math.cos(h)-S[2]*Math.sin(h)-(B.ideal[0][1]+reach),z=B.ideal[0][2]-(S[1]-.65)*Math.sin(h)-S[2]*Math.cos(h);prepare={...standing,drop,hinge:h,z,feet:feet0.map(q=>add3(q,[0,0,-.09]))};dock=B.ideal;attach=.57;reachStart=.19}
  if(key==='squat'){approach=standing;prepare=B.c;attach=.85;reachStart=.20;dock=B.ideal}
@@ -1764,11 +1764,29 @@ function stationPose(body,category,index,grip,stage=0,rep=0,settle=0){
   let prev=u<attach?approach:prepare,next=u<attach?prepare:B.c,stepT=u<attach?pre:post;
   c.feet=prev.feet.map((q,i)=>{let f=sm(i?.25:0,i?1:.75,stepT),v=mixV3(q,next.feet[i],f),d=Math.hypot(...sub3(q,next.feet[i]));v[1]+=Math.min(.055,d*.20)*Math.sin(Math.PI*f);return v});
   // Fixed machine approach: lower before sliding into the seat, and only reach after the pelvis is supported.
-  if(P.machine||P.legPress){let move=sm(.16,.70,u),sit=sm(.20,.62,u);c={...stationBlendConfig(approach,B.c,move),drop:B.c.drop*sit,hinge:B.c.hinge*sit};c.feet=feet0.map((q,i)=>{let f=sm(.08+i*.12,.68+i*.08,u),v=mixV3(approach.feet[i],B.c.feet[i],f);v[1]+=.035*Math.sin(Math.PI*f);return v})}
+  if(P.machine||P.legPress){
+   // Walk around the side of the apparatus, enter the seat opening, then sit.
+   let entry=offset(standing,key==='machinerow'?-.37:.26,P.width+.30),aligned=offset(standing,key==='machinerow'?-.29:.26,0);
+   let route=u<.27?stationBlendConfig(approach,entry,sm(0,.27,u)):u<.52?stationBlendConfig(entry,aligned,sm(.27,.52,u)):stationBlendConfig(aligned,B.c,sm(.52,.84,u));
+   let from=u<.27?approach:u<.52?entry:aligned,to=u<.27?entry:u<.52?aligned:B.c,t=u<.27?clamp(u/.27,0,1):u<.52?clamp((u-.27)/.25,0,1):clamp((u-.52)/.32,0,1);
+   c=route;c.feet=from.feet.map((q,i)=>{let f=sm(i*.15,.77+i*.23,t),v=mixV3(q,to.feet[i],f);v[1]+=.035*Math.sin(Math.PI*f);return v});
+  }
   // Jump rather than climb: approach, preload knees, ballistic extension, hang.
-  if(key==='pullup'){let walk=sm(0,.32,u),stand=offset(standing,-.025);c=stationBlendConfig(approach,stand,walk);c.feet=approach.feet.map((v,i)=>{let f=sm(i*.08,.28+i*.04,u),p=mixV3(v,stand.feet[i],f);p[1]+=.045*Math.sin(Math.PI*f);return p});if(u>.32&&u<.48){let t=sm(.32,.42,u)*(1-sm(.44,.48,u));c.drop=.12*t;c.hinge=.17*t}if(u>=.48){let t=clamp((u-.48)/.20,0,1),rise=sm(0,1,t),peak=.065*Math.sin(Math.PI*t);c=stationBlendConfig(stand,prepare,rise);c.raise+=peak;c.feet=c.feet.map(v=>add3(v,[0,peak,0]));if(u>.68)c=stationBlendConfig(prepare,B.c,sm(.68,1,u))}}
+  if(key==='pullup'){
+   // A grounded countermovement, toe drive, actual flight and bar catch.
+   // The torso and feet share the flight trajectory rather than separately easing into midair.
+   let stand=offset(standing,B.c.z-.13),walk=sm(0,.30,u);c=stationBlendConfig(approach,stand,walk);
+   c.feet=approach.feet.map((v,i)=>{let f=sm(i*.09,.22+i*.08,u),p=mixV3(v,stand.feet[i],f);p[1]+=.043*Math.sin(Math.PI*f);return p});
+   let crouch={...stand,drop:.145,hinge:.23,z:stand.z-.032},launch={...stand,raise:.045,pitch:.30,z:stand.z+.018,feet:stand.feet.map(v=>add3(v,[0,.024,.018]))};
+   if(u>=.30&&u<.46)c=stationBlendConfig(stand,crouch,sm(.30,.46,u));
+   if(u>=.46&&u<.55)c=stationBlendConfig(crouch,launch,sm(.46,.55,u));
+   if(u>=.55&&u<.72){let t=clamp((u-.55)/.17,0,1),height=.075*4*t*(1-t),forward=sm(0,1,t);
+    let caught={...B.c,raise:B.c.raise+.035,feet:B.c.feet.map(v=>add3(v,[0,.035,0]))};c=stationBlendConfig(launch,caught,forward);c.raise+=height;c.feet=c.feet.map((v,i)=>add3(v,[0,height+.035*Math.sin(Math.PI*t),-.06*Math.sin(Math.PI*t)]));c.pitch=mix(.30,B.c.pitch,forward);
+   }
+   if(u>=.72){let t=sm(.72,1,u),caught={...B.c,raise:B.c.raise+.035,feet:B.c.feet.map(v=>add3(v,[0,.035,0]))},swing=.032*Math.sin(Math.PI*clamp((u-.72)/.28,0,1));c=stationBlendConfig(caught,B.c,t);c.z+=swing;c.hinge+=swing*.65;c.feet=c.feet.map((v,i)=>add3(v,[0,0,swing*1.7]));}
+  }
   if(key==='treadmill'){let t=sm(0,.82,u);c=stationBlendConfig(approach,B.c,t);c.feet=approach.feet.map((v,i)=>{let f=sm(.09+i*.17,.67+i*.17,u),q=mixV3(v,B.c.feet[i],f);q[1]+=.055*Math.sin(Math.PI*f);return q})}
-  let h=sm(reachStart,attach,u);reaching=[h,h];let cl=sm(attach-.10,attach,u);grasp=[cl,cl];
+  let h=sm(reachStart,attach,u);reaching=[h,h];let cl=sm(attach-.10,attach,u);if(key==='pullup')cl=sm(.675,.72,u);grasp=[cl,cl];
   handles=dock.map((q,i)=>mixV3(q,B.ideal[i],post));targets=handles.map(q=>q.slice());footplate=B.footplate;
   // Fixed-weight machine levers never leave their cradle during the approach.
   if(P.machine||P.legPress||key==='pullup'||key==='dip'||key==='pushup')handles=B.ideal.map(q=>q.slice()),targets=handles;
@@ -1779,7 +1797,7 @@ function stationPose(body,category,index,grip,stage=0,rep=0,settle=0){
   handles=handles.map((v,i)=>{let sign=i?-1:1,t=inversePoint(F.M,v);t[0]*=sign;let d=sub3(t,S),cap=L-.018,rad=Math.sqrt(Math.max(.002,cap*cap-d[0]*d[0])),n=Math.hypot(d[1],d[2]);if(n>rad){t[1]=S[1]+d[1]*rad/n;t[2]=S[2]+d[2]*rad/n}t[0]*=sign;return transform(F.M,t)});targets=handles.map(v=>v.slice());
  }
  let rest=exerciseArms(body,{type:'none',load:0,handleRadius:.014},0,0,F);
- let arms=rest.map((v,i)=>{let sign=i?-1:1,initial=exercisePoint(body,v.pose,sign,F.M),q=inversePoint(F.M,mixV3(initial,targets[i],reaching[i]));q[0]*=sign;let h=mixV3([.35,-1,-.25],hint,reaching[i]);return {pose:armIK(r,q,h),hint:h,curl:p*reaching[i]}});
+ let arms=rest.map((v,i)=>{let sign=i?-1:1,initial=exercisePoint(body,v.pose,sign,F.M),q=inversePoint(F.M,mixV3(initial,targets[i],reaching[i]));q[0]*=sign;if(key==='pullup'&&u<attach){let wind=sm(.30,.46,u)*(1-sm(.46,.57,u)),drive=sm(.46,.65,u);let restLocal=inversePoint(F.M,initial);restLocal[0]*=sign;let windPoint=add3(restLocal,[.02,.045,-.13]);let swingPoint=mixV3(restLocal,windPoint,wind);let barLocal=inversePoint(F.M,targets[i]);barLocal[0]*=sign;q=mixV3(swingPoint,barLocal,drive*sm(.46,.72,u));}let h=mixV3([.35,-1,-.25],hint,reaching[i]);return {pose:armIK(r,q,h),hint:h,curl:p*reaching[i]}});
  let hands=arms.map((v,i)=>exercisePoint(body,v.pose,i?-1:1,F.M)),axes=[W.axis.slice(),W.axis.map((v,k)=>k===0?-v:v)];
  // Handle locations are independent of the hands. After grabbing, cable attachments
  // travel with their solved grip; handles on real hinges and fixed bars stay fixed.
@@ -1870,14 +1888,22 @@ function stationGeometry(body,q,load){
  function box(center,dim,color){hairBoxes.push({center:center.slice(),half:dim.map(v=>v/2)});let lo=center.map((v,k)=>v-dim[k]/2),hi=center.map((v,k)=>v+dim[k]/2);for(let a=0;a<3;a++)for(let s of [-1,1]){let b=(a+1)%3,k=(a+2)%3,off=P.length/3,n=[0,0,0];n[a]=s;for(let [u,v] of [[0,0],[1,0],[1,1],[0,1]]){let pt=lo.slice();pt[a]=s>0?hi[a]:lo[a];pt[b]=u?hi[b]:lo[b];pt[k]=v?hi[k]:lo[k];P.push(...pt);N.push(...n);C.push(...color)}I.push(...(s>0?[off,off+1,off+2,off,off+2,off+3]:[off,off+2,off+1,off,off+3,off+2]))}}
  function tube(a,b,r,col,segments=10){let d=sub3(b,a),v=unit3(d);if(Math.hypot(...d)<.0001)return;hairCylinders.push({center:scale3(add3(a,b),.5),A:v,h:Math.hypot(...d)/2,r});let x=unit3(cross3(v,Math.abs(v[1])>.9?[1,0,0]:[0,1,0])),z=cross3(v,x),o=P.length/3;for(let j=0;j<=segments;j++){let t=j/segments*Math.PI*2,n=add3(scale3(x,Math.cos(t)),scale3(z,Math.sin(t)));for(let pt of [a,b]){P.push(...add3(pt,scale3(n,r)));N.push(...n);C.push(...col)}if(j<segments){let k=o+j*2;I.push(k,k+2,k+1,k+1,k+2,k+3)}}for(let [pt,normal,rev] of [[a,scale3(v,-1),true],[b,v,false]]){let o=P.length/3;P.push(...pt);N.push(...normal);C.push(...col);for(let j=0;j<=segments;j++){let t=j/segments*2*Math.PI;P.push(...add3(pt,scale3(add3(scale3(x,Math.cos(t)),scale3(z,Math.sin(t))),r)));N.push(...normal);C.push(...col);if(j>0)I.push(...(rev?[o,o+j+1,o+j]:[o,o+j,o+j+1]))}}}
  function stripeCable(points,phase=0,r=.006){let distance=phase,step=.044;for(let j=1;j<points.length;j++){let a=points[j-1],b=points[j],d=sub3(b,a),L=Math.hypot(...d);if(L<1e-6)continue;let v=unit3(d),u=unit3(cross3(v,Math.abs(v[1])>.92?[1,0,0]:[0,1,0])),z=cross3(v,u),t=0;while(t<L-1e-6){let band=Math.floor((distance+t+1e-7)/step),next=Math.min(L,(band+1)*step-distance),end=Math.max(t+1e-6,next),color=band%2?[.68,.76,.64]:[.13,.19,.16],o=P.length/3;for(let k=0;k<=8;k++){let f=k*Math.PI/4,n=add3(scale3(u,Math.cos(f)),scale3(z,Math.sin(f)));for(let x of [t,end]){P.push(...add3(add3(a,scale3(v,x)),scale3(n,r)));N.push(...n);C.push(...color)}if(k<8){let a=o+2*k;I.push(a,a+2,a+1,a+1,a+2,a+3)}}t=end}distance+=L}}
- let plan=q.plan,key=q.key,g=q.grip,grips=q.handles,mid=grips.length?scale3(add3(grips[0],grips[1]),.5):[0,0,0],width=plan.seatWidth,mechanics={cables:[],horns:[]};
+ let plan=q.plan,key=q.key,g=q.grip,grips=q.handles,mid=grips.length?scale3(add3(grips[0],grips[1]),.5):[0,0,0],width=plan.seatWidth,mechanics={cables:[],horns:[],joints:[],rails:[]};
  const beam=(a,b,w=.06,col=metal)=>{let v=unit3(sub3(b,a)),len=Math.hypot(...sub3(b,a)),u=unit3(cross3(v,Math.abs(v[1])>.95?[1,0,0]:[0,1,0])),z=cross3(u,v);orient(scale3(add3(a,b),.5),[w,len,w],[u,v,z],col)};
  function orient(c,dim,axes,col){let start=P.length;box([0,0,0],dim,col);hairBoxes.pop();hairBoxes.push({center:c.slice(),half:[0,1,2].map(i=>axes.reduce((sum,a,j)=>sum+Math.abs(a[i])*dim[j]/2,0))});for(let j=start;j<P.length;j+=3){let v=P.slice(j,j+3),n=N.slice(j,j+3),p=c.slice(),nn=[0,0,0];for(let k=0;k<3;k++)for(let l=0;l<3;l++){p[l]+=v[k]*axes[k][l];nn[l]+=n[k]*axes[k][l]}for(let k=0;k<3;k++){P[j+k]=p[k];N[j+k]=nn[k]}}}
  const tilt=(c,d,a,col)=>orient(c,d,[[1,0,0],[0,Math.cos(a),Math.sin(a)],[0,-Math.sin(a),Math.cos(a)]],col);
  const floor=(x,z,dx,dz)=>{box([x,.035,z],[dx,.07,dz],metal);for(let s of [-1,1])box([x+s*(dx/2-.03),.012,z],[.06,.024,dz+.015],black)};
  const seat=()=>{box([0,plan.padY,-.035],[width,.074,.36],pad);box([0,plan.padY-.048,-.035],[width*.89,.027,.30],black);beam([0,.06,-.05],[0,plan.padY-.04,-.035],.075);floor(0,-.035,width+.20,.46)};
  const back=()=>{let a=plan.base.hinge;let F=stationConfigFrame(body,plan.base),c=transform(F.M,[0,.91,-.13]);tilt(c,[width*.88,.45,.075],a,pad);beam(add3(c,[0,-.22,-.05]),[0,.09,-.28],.075)};
- function plates(h,s,load){if(q.grip.labStack){let x=s*(Math.abs(h[0])+.22),z=h[2]+.20,base=.10,step=.035,count=20,selected=clamp(Math.ceil(load/5),1,20),lift=q.rep*.15;floor(x,z,.34,.38);for(let sign of [-1,1])tube([x+sign*.095,base,z],[x+sign*.095,1.36,z],.011,steel,12);for(let i=0;i<count;i++)box([x,base+i*step+(i>=count-selected?lift:0),z],[.22,.027,.17],i>=count-selected?[.30,.36,.32]:black);beam([x,.10,z+.11],[x,1.42,z+.11],.055,metal);tube([x-.03,1.36,z],[x+.03,1.36,z],.045,black,16);stripeCable([[x,base+(count-1)*step+lift,z],[x,1.36,z],h],0,.006);mechanics.horns.push({center:h,sign:s,load,count:selected});return}let remaining=load/2,j=0,offset=.04;let lengths=[];for(let mass of [20,10,5,2.5,1.25])while(remaining+1e-6>=mass){lengths.push(mass);remaining-=mass}let L=Math.max(.18,.065+lengths.length*.034);tube(h,add3(h,[s*L,0,0]),.024,steel,12);for(let mass of lengths){let r=mass>=20?.218:mass>=10?.177:mass>=5?.132:mass>=2.5?.096:.076,t=mass>=20?.033:.024,A=add3(h,[s*offset,0,0]),B=add3(A,[s*t,0,0]),start=I.length;tube(A,B,r,black,20);tube(add3(A,[s*.004,0,0]),add3(B,[-s*.004,0,0]),r*.91,[.22,.27,.25],20);tube(B,add3(B,[s*.003,0,0]),r*.29,steel,14);plateParts.push({key:s+':'+j+':'+mass,start,end:I.length});offset+=t+.004;j++}tube(add3(h,[s*offset,0,0]),add3(h,[s*(offset+.02),0,0]),.034,steel,12);mechanics.horns.push({center:h,sign:s,load:load/2-remaining,count:j})}
+ function plates(h,s,load){if(q.grip.labStack){let x=s*(Math.abs(h[0])+.22),z=h[2]+.20,base=.10,step=.035,count=20,selected=clamp(Math.ceil(load/5),1,20),lift=q.rep*.15;floor(x,z,.34,.38);for(let sign of [-1,1])tube([x+sign*.095,base,z],[x+sign*.095,1.36,z],.011,steel,12);for(let i=0;i<count;i++)box([x,base+i*step+(i>=count-selected?lift:0),z],[.22,.027,.17],i>=count-selected?[.30,.36,.32]:black);beam([x,.10,z+.11],[x,1.42,z+.11],.055,metal);tube([x-.03,1.36,z],[x+.03,1.36,z],.045,black,16);stripeCable([[x,base+(count-1)*step+lift,z],[x,1.36,z],h],0,.006);mechanics.horns.push({center:h,sign:s,load,count:selected});return}let remaining=load/2,j=0,offset=.04;let lengths=[];for(let mass of [20,10,5,2.5,1.25])while(remaining+1e-6>=mass){lengths.push(mass);remaining-=mass}let L=Math.max(.18,.065+lengths.reduce((sum,m)=>sum+(m>=20?.033:.024)+.004,0));tube(h,add3(h,[s*L,0,0]),.024,steel,16);
+  for(let mass of lengths){let r=mass>=20?.218:mass>=10?.177:mass>=5?.132:mass>=2.5?.096:.076,t=mass>=20?.033:.024,A=add3(h,[s*offset,0,0]),start=I.length,hole=.0255;
+   // Four annular surfaces with a gently chamfered rim; all share a real open bore.
+   let sections=[[hole,0],[r*.94,0],[r,.004],[r,t-.004],[r*.94,t],[hole,t],[hole,0]];
+   for(let k=0;k<sections.length-1;k++){let [ra,za]=sections[k],[rb,zb]=sections[k+1],o=P.length/3,nx=-(rb-ra)*s,ny=zb-za,nn=Math.hypot(nx,ny)||1,col=k===0||k===4?[.24,.29,.26]:black;
+    for(let j=0;j<=28;j++){let ang=j/28*2*Math.PI,cs=Math.cos(ang),sn=Math.sin(ang),n=[nx/nn,ny/nn*cs,ny/nn*sn];for(let [rr,zz] of [[ra,za],[rb,zb]]){P.push(A[0]+s*zz,A[1]+rr*cs,A[2]+rr*sn);N.push(...n);C.push(...col)}if(j<28){let i=o+2*j;I.push(...(s>0?[i,i+2,i+1,i+1,i+2,i+3]:[i,i+1,i+2,i+1,i+3,i+2]))}}
+   }
+   plateParts.push({key:s+':'+j+':'+mass,start,end:I.length});offset+=t+.004;j++;
+  }tube(add3(h,[s*offset,0,0]),add3(h,[s*(offset+.02),0,0]),.034,steel,16);mechanics.horns.push({center:h,sign:s,load:load/2-remaining,count:j})}
  if(q.extended){
   let zq=q.extended,s=zq.spec,props=zq.props,col=[.24,.31,.27],dark=[.12,.17,.14],pale=[.58,.66,.61],cableColor=[.49,.60,.48];
   const sphere=(c,rad,color=dark)=>{let base=P.length/3;for(let i=0;i<=12;i++){let th=i/12*Math.PI;for(let j=0;j<=20;j++){let a=j/20*Math.PI*2,n=[Math.sin(th)*Math.cos(a),Math.cos(th),Math.sin(th)*Math.sin(a)];P.push(...c.map((x,k)=>x+n[k]*rad[k]));N.push(...unit3(n.map((x,k)=>x/rad[k])));C.push(...color);if(i<12&&j<20){let k=base+i*21+j;if(i>0)I.push(k,k+1,k+21);if(i<11)I.push(k+1,k+22,k+21)}}}};
@@ -1965,14 +1991,33 @@ function stationGeometry(body,q,load){
  }
  if(plan.machine){
   let m=plan.machine,theta=q.theta,at=m.at(theta);if(q.key==='machinerow'){let F=stationConfigFrame(body,plan.base),c=transform(F.M,[0,.85,plan.front-.025]);tilt(c,[width*.78,.28,.075],plan.base.hinge,pad);beam(add3(c,[0,0,.06]),[0,.09,c[2]+.20],.075)}else back();
-  for(let i=0;i<2;i++){let s=i?-1:1,v=q.pivots[i],G=[s*at[0],at[1],at[2]],arm=[v[0],G[1],G[2]],hornTheta=theta+(key==='shoulderpress'?0:.46),hornAt=m.at(hornTheta),W=[v[0],mix(v[1],hornAt[1],.73),mix(v[2],hornAt[2],.73)];floor(v[0],v[2],.155,.79);beam([v[0],.07,v[2]+.12],v,.09);beam([v[0],.08,v[2]-.28],v,.058);tube(add3(v,[-.055,0,0]),add3(v,[.055,0,0]),.065,black,18);tube(add3(v,[-.061,0,0]),add3(v,[.061,0,0]),.023,steel);
-   beam(v,arm,.065,black);beam(arm,W,.052,black);let A=g.mode==='neutral'?(key==='machinerow'?[0,1,0]:[0,0,1]):[s,0,0],half=Math.max(.068,body.rig.hand.palmHalf*1.65),end=add3(G,scale3(A,half)),start=add3(G,scale3(A,-half));if(g.mode==='neutral'){let outside=add3(end,[s*.11,0,0]);beam(arm,outside,.041,black);beam(outside,end,.032,black)}else beam(arm,end,.041,black);tube(start,end,.017,black,16);
-   plates(W,s,load);mechanics.horns.at(-1).pivot=v;mechanics.horns.at(-1).grip=G;
+  let pivotZ=m.pivot[2],outer=Math.abs(m.pivot[0])+.105,baseZ=key==='machinerow'?pivotZ-.31:pivotZ+.23;
+  // Both bearing stands and the seat pedestal sit on one continuous welded base.
+  box([0,.045,baseZ],[2*outer+.17,.085,.12],metal);beam([0,.09,-.035],[0,.09,baseZ],.085,metal);
+  for(let i=0;i<2;i++){
+   let s=i?-1:1,v=q.pivots[i],G=[s*at[0],at[1],at[2]],arm=[v[0],G[1],G[2]],hornTheta=theta+(key==='shoulderpress'?.30:.46),hornAt=m.at(hornTheta),W=[v[0],mix(v[1],hornAt[1],.73),mix(v[2],hornAt[2],.73)],bearing=[s*outer,v[1],v[2]],lower=[s*outer,.08,baseZ],foot=[s*outer,.045,pivotZ];
+   floor(s*outer,pivotZ,.18,1.06);beam(lower,bearing,.10,metal);beam([s*outer,.08,pivotZ-.39],bearing,.070,metal);beam([s*outer,.08,pivotZ+.36],[s*outer,Math.max(.22,v[1]-.24),v[2]],.062,metal);
+   // Axle extends physically from the frame into the lever hub. Endcaps are offset to avoid coplanar faces.
+   tube(add3(bearing,[s*.065,0,0]),add3(v,[-s*.067,0,0]),.027,steel,24);
+   tube(add3(bearing,[-s*.045,0,0]),add3(bearing,[s*.049,0,0]),.079,metal,24);
+   tube(add3(v,[-s*.044,0,0]),add3(v,[s*.044,0,0]),.064,black,24);
+   tube(add3(v,[-s*.047,0,0]),add3(v,[-s*.060,0,0]),.038,steel,20);
+   beam(v,arm,.064,black);beam(v,W,.056,black);beam(arm,W,.044,black);
+   let A=g.mode==='neutral'?(key==='machinerow'?[0,1,0]:[0,0,1]):[s,0,0],half=Math.max(.068,body.rig.hand.palmHalf*1.65),end=add3(G,scale3(A,half)),start=add3(G,scale3(A,-half));
+   if(g.mode==='neutral'){let outside=add3(end,[s*.11,0,0]);beam(arm,outside,.041,black);beam(outside,end,.032,black)}else beam(arm,end,.041,black);tube(start,end,.017,black,16);
+   // Horn is a welded boss on the same rigid lever, not an isolated plate stack.
+   tube(add3(W,[-s*.028,0,0]),add3(W,[s*.037,0,0]),.047,black,20);plates(W,s,load);mechanics.horns.at(-1).pivot=v;mechanics.horns.at(-1).grip=G;
+   mechanics.joints.push({pivot:v,bearing,frameRoot:lower,axle:[add3(bearing,[s*.065,0,0]),add3(v,[-s*.067,0,0])],lever:[v,arm,W]});
   }
  }
  if(key==='legpress'){
   back();let lp=plan.legPress,k=lp.travel*q.rep,ank=[0,lp.start[1]+k*lp.slope,lp.start[2]+k],normal=[0,lp.slope/Math.hypot(lp.slope,1),1/Math.hypot(lp.slope,1)],c=add3(ank,scale3(normal,.075));tilt(c,[width+.20,.31,.055],-Math.atan2(lp.slope,1),black);
-  for(let s of [-1,1]){let x=s*(width/2+.17),start=[x,lp.start[1]-.10*lp.slope,lp.start[2]+.01],end=[x,lp.start[1]+(lp.travel+.18)*lp.slope,lp.start[2]+lp.travel+.29],W=[x,ank[1],ank[2]+.11];floor(x,.58,.13,.89);beam([x,.07,.32],start,.073);beam([x,.07,.99],end,.085);tube(start,end,.038,steel);beam(W,[0,c[1],c[2]],.08,black);plates(W,s,load);let G=grips[s===1?0:1];let gripEnd=add3(G,[0,0,-.078]);beam([G[0],plan.padY,gripEnd[2]],gripEnd,.034);tube(gripEnd,add3(G,[0,0,.075]),.017,black,16)}
+  box([0,.045,.31],[width+.58,.085,.14],metal);beam([0,.09,-.035],[0,.09,.31],.085,metal);
+  for(let s of [-1,1]){let x=s*(width/2+.17),start=[x,lp.start[1]-.10*lp.slope,lp.start[2]-.10],end=[x,lp.start[1]+(lp.travel+.24)*lp.slope,lp.start[2]+lp.travel+.24],W=[x,ank[1],ank[2]+.11],slider=[x,ank[1],ank[2]];floor(x,.58,.18,1.01);beam([x,.07,.32],start,.075);beam([x,.07,.99],end,.085);tube(start,end,.038,steel,18);
+   let d=unit3(sub3(end,start)),center=add3(start,scale3(d,dot3(sub3(slider,start),d)));tube(add3(center,scale3(d,-.087)),add3(center,scale3(d,.087)),.064,black,20);beam(center,W,.075,black);beam(center,[s*(width/2+.04),c[1],c[2]],.08,black);tube(add3(W,[-s*.028,0,0]),add3(W,[s*.038,0,0]),.047,black,20);plates(W,s,load);
+   let G=grips[s===1?0:1],gripEnd=add3(G,[0,0,-.078]);beam([G[0],.085,-.035],[G[0],plan.padY,-.035],.055,metal);beam([G[0],plan.padY,-.035],gripEnd,.042,black);tube(gripEnd,add3(G,[0,0,.075]),.017,black,16);
+   mechanics.rails.push({start,end,carriage:center,horn:W,frameRoot:[x,.07,.32]});
+  }
   mechanics.footplate=c;
  }
  if(key==='rower'){floor(0,-.62,.48,.12);floor(0,.62,.54,.12);beam([0,.12,-.69],[0,.12,.52],.08,steel);box([0,plan.padY,-.16],[.29,.075,.25],pad);tube([-.12,.42,.69],[.12,.42,.69],.21,metal,24);tube([-.125,.42,.69],[.125,.42,.69],.15,black,24);for(let s of [-1,1])tilt([s*.11,.11,.40],[.18,.032,.20],-.36,black);let G=grips.length?scale3(add3(grips[0],grips[1]),.5):[0,.53,.31];stripeCable([[0,.51,.72],[0,.53,.62],G],0,.006);tube(add3(G,[-.22,0,0]),add3(G,[.22,0,0]),.020,black,16);beam([0,.44,.68],[0,.81,.60],.035);box([0,.83,.57],[.16,.10,.04],black)}
@@ -3815,4 +3860,4 @@ new ResizeObserver(()=>{if(!labMode)return;let w=labRoot.clientWidth;if(w&&w!==l
 
 })();
 </script>
-<script src="mesh-sourced.js?v=055"></script><script src="mesh-gallery.js?v=059"></script></body></html>
+<script src="mesh-sourced.js?v=055"></script><script src="mesh-gallery.js?v=060"></script></body></html>
