@@ -1916,7 +1916,7 @@ function motionDir(M,v,sign){let q=[0,4,8].map(j=>dot3(v,[M[j],M[j+1],M[j+2]]));
 function motionLimit(v,max){let n=Math.hypot(...v);return n>max?scale3(v,max/n):v}
 function motionPole(dir,v,fallback){let h=sub3(v,scale3(dir,dot3(v,dir)));if(Math.hypot(...h)<1e-5)h=sub3(fallback,scale3(dir,dot3(fallback,dir)));if(Math.hypot(...h)<1e-5)h=cross3(dir,Math.abs(dir[0])<.8?[1,0,0]:[0,1,0]);return unit3(h)}
 function motionRotate(v,axis,a){return add3(add3(scale3(v,Math.cos(a)),scale3(cross3(axis,v),Math.sin(a))),scale3(axis,dot3(axis,v)*(1-Math.cos(a))))}
-function motionArm(body,F,i,world,hint,shaft,prior,dt,locked,preferred){
+function motionArm(body,F,i,world,hint,shaft,prior,dt,locked,preferred,fast=false){
  let r=body.rig,sign=i?-1:1,S=r.shoulder,L=motionRig(body).armLength,T=motionLocal(F.M,world,sign),D=sub3(T,S),dir=unit3(D),elevation=sm(.05,.95,dir[1]),
  // Elevating the clavicle and protracting the scapula changes the shoulder origin.
  // The rest mesh and the arm lengths remain unchanged.
@@ -1938,7 +1938,7 @@ function motionArm(body,F,i,world,hint,shaft,prior,dt,locked,preferred){
  }
  if(choice){pole=choice.h;}
  let p=choice?.p||armIK(r,target,pole);
- if(prior?.pose&&!locked){let oldUpper=prior.pose.upper.slice();for(let k=0;k<3;k++)oldUpper[12+k]-=prior.shift[k];let old=articulated(r,prior.pose,oldUpper,prior.pose.angle),delta=armDelta(old.upper,p.upper),fraction=Math.min(1,dt*7/Math.max(.001,delta.angle),dt*7/Math.max(.001,Math.abs(p.angle-old.angle)));p=betweenArms(r,old,p,fraction,delta)}
+ if(prior?.pose&&!locked){let oldUpper=prior.pose.upper.slice();for(let k=0;k<3;k++)oldUpper[12+k]-=prior.shift[k];let old=articulated(r,prior.pose,oldUpper,prior.pose.angle),delta=armDelta(old.upper,p.upper),fraction=Math.min(1,dt*(fast?10:7)/Math.max(.001,delta.angle),dt*(fast?10:7)/Math.max(.001,Math.abs(p.angle-old.angle)));p=betweenArms(r,old,p,fraction,delta)}
  for(let m of [p.upper,p.fore])for(let k=0;k<3;k++)m[12+k]+=shift[k];
  let wrist=exercisePoint(body,p,sign,F.M,true),grip=exercisePoint(body,p,sign,F.M),elbowWorld=motionWorld(F.M,transform(p.upper,r.elbow),sign);
  return {pose:p,shift,elbowWorld,wrist,grip,goal:world.slice(),shaft,locked,error:Math.hypot(...sub3(grip,world)),wristError:shaft?Math.asin(clamp(Math.abs(dot3(unit3(sub3(grip,wrist)),unit3(shaft))),0,1)):0}
@@ -1989,10 +1989,10 @@ function solveMotionContacts(body,q,previous,dt=1/60,options={}){
  if(q.extended?.held&&q.attached&&q.handles.length===2&&!q.extended.ground){let rigid=q.extended.bar||q.extended.single;if(compatible&&previous.attached&&previous.handles.length===2){if(rigid){let center=scale3(add3(q.handles[0],q.handles[1]),.5),last=scale3(add3(previous.handles[0],previous.handles[1]),.5),delta=motionLimit(sub3(center,last),dt*1.35);q.handles=q.handles.map(v=>add3(v,sub3(add3(last,delta),center)))}else q.handles=q.handles.map((v,i)=>add3(previous.handles[i],motionLimit(sub3(v,previous.handles[i]),dt*1.35)))}q.handles=motionFitProp(body,F,q.handles,rigid,q.extended.spec.oneHand);if(q.extended.bar||q.extended.single){let axis=unit3(sub3(q.handles[0],q.handles[1]));q.axes=[axis,scale3(axis,-1)]}}
  let arms=[],hands=[],contacts=[];
  for(let i=0;i<2;i++){let sign=i?-1:1,a=q.arms[i],isLocked=!!q.attached&&!!q.handles?.[i]&&(q.grasp?.[i]??q.closed??0)>.93,goal=isLocked?q.handles[i]:q.hands[i],prev=old?.contacts[i],shaft=q.axes?.[i];if(!goal)goal=exercisePoint(body,a.pose,sign,q.frame.M);
-  if(q.key==='pullup'&&!isLocked&&q.stage>.52&&q.stage<.72&&q.handles?.[i])goal=q.handles[i];if(!isLocked&&prev){let delta=motionLimit(sub3(goal,prev.grip),dt*2.8);goal=add3(prev.grip,delta)}
+  let jumpReach=q.key==='pullup'&&q.stage>.45&&q.stage<.79;if(jumpReach&&!isLocked&&q.stage<.72&&q.handles?.[i])goal=q.handles[i];if(!isLocked&&prev){let delta=motionLimit(sub3(goal,prev.grip),dt*(jumpReach?4.8:2.8));goal=add3(prev.grip,delta)}
   let requested=isLocked,requestedGoal=goal.slice();
-  if(requested&&prev&&!prev.locked&&Math.hypot(...sub3(goal,prev.grip))>.045){isLocked=false;goal=add3(prev.grip,motionLimit(sub3(goal,prev.grip),dt*2.8));}
-  let c=motionArm(body,F,i,goal,a.hint,shaft,prev,dt,isLocked,a.pose);c.requested=requested;c.requestedError=requested?Math.hypot(...sub3(c.grip,requestedGoal)):0;c.basis=handBasis(c.wrist,c.grip,shaft||[sign,0,0],sign,q.kinds?.[i]||q.grip?.mode||'neutral',true);arms.push({...a,pose:c.pose});hands.push(c.grip);contacts.push(c);
+  if(requested&&prev&&!prev.locked&&Math.hypot(...sub3(goal,prev.grip))>.045){isLocked=false;goal=add3(prev.grip,motionLimit(sub3(goal,prev.grip),dt*(jumpReach?4.8:2.8)));}
+  let c=motionArm(body,F,i,goal,a.hint,shaft,prev,dt,isLocked,a.pose,jumpReach);c.requested=requested;c.requestedError=requested?Math.hypot(...sub3(c.grip,requestedGoal)):0;c.basis=handBasis(c.wrist,c.grip,shaft||[sign,0,0],sign,q.kinds?.[i]||q.grip?.mode||'neutral',true);arms.push({...a,pose:c.pose});hands.push(c.grip);contacts.push(c);
  }
  q.frame=F;q.arms=arms;q.hands=hands;if(q.grasp)q.grasp=q.grasp.map((v,i)=>contacts[i].requested&&!contacts[i].locked?Math.min(.35,v):v);q.motion={body,rig:motionRig(body),contacts,spine:spine.angles,suspension:suspension.state,gripError:Math.max(...contacts.map(c=>c.requestedError||0),0),wristError:Math.max(...contacts.filter(c=>c.locked).map(c=>c.wristError),0)};
  return q
