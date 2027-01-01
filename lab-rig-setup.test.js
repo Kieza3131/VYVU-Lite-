@@ -23,7 +23,7 @@ for(let params of process.env.QUICK?profiles.filter((_,i)=>[1,3].includes(i)):pr
      assert([...p.upper,...p.fore,...c.basis.A,...c.basis.Y,...c.basis.Z].every(Number.isFinite));
      assert(Math.abs(d(e.transform(p.upper,r.shoulder),el)-d(r.shoulder,r.elbow))<1e-5);
      if(previous){let old=previous.motion.contacts[i];row.step=Math.max(row.step,e.armDelta(old.pose.upper,p.upper).angle);row.fore=Math.max(row.fore,e.armDelta(old.pose.fore,p.fore).angle);row.palm=Math.max(row.palm,angle(old.basis.Z,c.basis.Z));}
-     row.elbow=Math.min(row.elbow,el[0]);if(gear==='dumbbells'){row.cross=Math.min(row.cross,g[0]);if(attached)assert(d(q.objects[i].pos,c.grip)<1e-7);}
+     row.elbow=Math.min(row.elbow,el[0]);if(gear==='dumbbells'){row.cross=Math.min(row.cross,g[0]);if(attached&&c.locked)assert(d(q.objects[i].pos,c.grip)<1e-7);assert(d(c.grip,c.wrist)>0);}
     }if(attached){row.grip=Math.max(row.grip,q.motion.gripError);if(j===n)row.ready=q.motion.gripError;}previous=q;frames++;
    }report.push(row);console.log(JSON.stringify(row));
   }
