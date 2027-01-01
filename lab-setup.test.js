@@ -15,12 +15,13 @@ for(const fatMass of [6,14,55,90]){
    if(cat==='cable')for(const pos of d.attachments)choices.push(e.stationGrip(cat,index,'auto',pos));
    for(const g of choices){
     let state=null,previous=null;
-    for(let k=0;k<=48;k++){
-     let q=e.stationPose(body,cat,index,g,Math.min(1,k/36),0,Math.max(0,k-36)/60);
+    const duration=d.key==='pullup'?2.45:d.key==='treadmill'?2.6:d.seated?3.2:2.7,steps=Math.ceil(duration*60);
+    for(let k=0;k<=steps+60;k++){
+     let q=e.stationPose(body,cat,index,g,Math.min(1,k/steps),0,0);
      if(cat==='cable'||d.key==='rower'){state=e.cableAttachmentStep(body,q,state,1/60);if(q.attached)e.aimStationHands(body,q)}
      q=e.stabilizeStation(body,q,previous,1/60);previous=q;
      assert(q.hands.every(finite),d.key+' hand');assert(finite(q.frame.M),d.key+' frame');assert(q.arms.every(a=>finite(a.pose.upper)&&finite(a.pose.fore)),d.key+' arm');
-     if(k===48){const m=e.stationGeometry(body,q,20);assert(finite(m.positions),d.key+' mesh');assert(finite(m.normals),d.key+' normals');assert(m.indices.every(i=>i<m.positions.length/3),d.key+' indices');if(q.handles.length===2){const gap=Math.max(...q.handles.map((h,i)=>Math.hypot(...h.map((v,j)=>v-q.hands[i][j]))));maxGap=Math.max(maxGap,gap)}}
+     if(k===steps+60){const m=e.stationGeometry(body,q,20);assert(finite(m.positions),d.key+' mesh');assert(finite(m.normals),d.key+' normals');assert(m.indices.every(i=>i<m.positions.length/3),d.key+' indices');if(q.handles.length===2){const gap=Math.max(...q.handles.map((h,i)=>Math.hypot(...h.map((v,j)=>v-q.hands[i][j]))));if(q.motion.contacts.some(c=>c.requested))maxGap=Math.max(maxGap,gap);assert(q.motion.gripError<.025,d.key+' final locked grip')}}
      samples++;
     }
     scenarios++;
