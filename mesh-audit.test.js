@@ -21,5 +21,5 @@ for(const m of VYVU_MESH_REGISTRY){
  }
  report.models++;report.triangles+=I.length/3;report.covered+=g.audit.duplicates;report.clipped+=g.audit.clipped;report.discarded+=g.audit.degenerate;report.peakVertices=Math.max(report.peakVertices,p.length/3);
 }
-assert.equal(report.models,66);
+assert.equal(report.models,VYVU_MESH_REGISTRY.length);
 console.log('VYVU mesh audit PASS',report);
