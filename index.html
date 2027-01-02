@@ -171,7 +171,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-
 
 </style>
 </head>
-<body><main id="app"><header><strong>VYVU</strong><div class="header-right"><small>LITE 0.75</small><button id="labToggle" class="i-btn" aria-label="Workout Lab" title="Workout Lab" aria-pressed="false"></button></div></header><section class="studio" id="studio"><div class="lab-title" id="labTitle" aria-hidden="true"><div class="lab-title-content"><h2 id="labTitleText">Workout Lab</h2><div id="labDetails" class="lab-summary" aria-live="polite"></div></div></div><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><section id="meshView" aria-label="Mesh Library" aria-hidden="true" inert tabindex="0"><canvas id="meshCanvas" aria-label="Rotating three-dimensional equipment model"></canvas><div class="mesh-label" aria-live="polite"><strong id="meshName">Mesh Library</strong><span id="meshGroup"></span></div><div class="mesh-footer"><span id="meshNote">Swipe left or right to browse</span><span id="meshCount"></span></div></section><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
+<body><main id="app"><header><strong>VYVU</strong><div class="header-right"><small>LITE 0.76</small><button id="labToggle" class="i-btn" aria-label="Workout Lab" title="Workout Lab" aria-pressed="false"></button></div></header><section class="studio" id="studio"><div class="lab-title" id="labTitle" aria-hidden="true"><div class="lab-title-content"><h2 id="labTitleText">Workout Lab</h2><div id="labDetails" class="lab-summary" aria-live="polite"></div></div></div><div class="viewer" id="viewer"><canvas id="avatar" aria-label="Stylised three-dimensional body; drag horizontally to rotate, vertically to pan, or pinch to zoom"></canvas><section id="meshView" aria-label="Mesh Library" aria-hidden="true" inert tabindex="0"><canvas id="meshCanvas" aria-label="Rotating three-dimensional equipment model"></canvas><div class="mesh-label" aria-live="polite"><strong id="meshName">Mesh Library</strong><span id="meshGroup"></span></div><div class="mesh-footer"><span id="meshNote">Swipe left or right to browse</span><span id="meshCount"></span></div></section><div id="flowLegend" class="flow-legend" aria-hidden="true">Simulated circulation<i class="flow-ramp"></i><span class="flow-labels"><span>Rest</span><span>Active</span></span></div><div class="view-tools" id="viewTools"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetView" aria-label="Reset view">↺</button></div><div id="radiusGuide" aria-hidden="true"><i></i></div><div class="view-status" id="viewstatus">Swipe sideways to rotate · up/down to pan · pinch to zoom</div><section class="summary" id="compositionSummary" aria-label="Estimated body composition; not a body scan">
 <div class="summary-top"><div><small>Model mass</small><b id="mass">75.0 kg</b></div><div class="volume"><small>Approx. body volume</small><b id="volume">74 L</b></div></div>
 <div class="massbar" aria-hidden="true"><i id="leanbar"></i><i id="fatbar"></i></div>
 <div class="stats"><div class="stat"><span class="swatch" style="background:var(--lean)"></span>Fat-free <b id="lean">80%</b></div><div class="stat"><span class="swatch" style="background:var(--fat)"></span>Fat <b id="fat">20%</b></div></div><div class="stats" id="components"></div>
@@ -1784,7 +1784,134 @@ function motionFitProp(body,F,handles,rigid,oneHand){
  for(let j=0;j<6;j++){for(let i=0;i<2;i++){if(oneHand&&i===1)continue;let d=sub3(points[i],S[i]),n=Math.hypot(...d),cor=n>L?scale3(d,(L-n)/n):[0,0,0];if(rigid)points=points.map(v=>add3(v,cor));else points[i]=add3(points[i],cor)}}
  return points
 }
+// Static contact-authored setups. Apparatus adjustment and avatar placement share
+// the same anatomical stations; no old setup animation or idle collision runs here.
+function connectedLabPose(body,grip){
+ const s=grip.labSpec,r=body.rig,S=r.shoulder,leg=r.leg,arm=motionRig(body).armLength,thigh=Math.hypot(...sub3(leg.knee,leg.hip)),shin=Math.hypot(...sub3(leg.ankle,leg.knee)),front=torsoFront(body,.90),side=Math.max(r.shoulder[0],torsoX(body.collider,.75,.02)),hipWidth=leg.hip[0],style=s.style||'standard';let mode=grip.mode;
+ let c={drop:0,hinge:0,z:0,raise:0,lat:0,pitch:0,feet:[1,-1].map(k=>[k*leg.ankle[0],leg.ankle[1],leg.ankle[2]])},targets=null,axes=[[1,0,0],[-1,0,0]],grasp=[1,1],p={type:s.connected,model:s.model,load:s.load,stack:s.stack},seat=false,hold=[true,true],hint=[.4,-.85,-.30],key=s.exercise,kind=s.connected;
+ const pair=(x,y,z)=>[[x,y,z],[-x,y,z]],rest=()=>pair(side+.045,S[1]-arm*.88,.04),neutral=()=>{axes=[[0,0,1],[0,0,1]];mode='neutral'},local=(a)=>[1,-1].map(k=>transform(stationConfigFrame(body,c).M,[k*a[0],a[1],a[2]]));
+ const sit=(hinge=0)=>{seat=true;c.drop=clamp(.65-(leg.ankle[1]+shin*.97),.19,.34);c.hinge=hinge;c.feet=pair(Math.max(hipWidth+.035,leg.ankle[0]),leg.ankle[1],thigh*.94);p.seat=true;p.back=hinge;};
+ const handX=Math.max(side+.035,hipWidth+.07),spread=style==='wide'?1.3:style==='close'?.74:1;
+ if(kind==='machine'){
+  const m=s.model.replace(/-stack$/,'');p.machine=m;
+  if(['leg-extension','leg-curl','hip-abduction','hip-adduction','seated-calf-machine','neck-machine','crunch-machine','torso-rotation','pec-deck','reverse-pec-deck','preacher-machine','pullover-machine','lateral-raise-machine','incline-press-machine','decline-press-machine','chest-supported-machine'].includes(m))sit(m==='incline-press-machine'?-.48:m==='decline-press-machine'?-.06:m==='chest-supported-machine'?.14:0);
+  if(m==='hack-squat'||m==='pendulum-squat'){c.hinge=m==='hack-squat'?-.50:.12;c.raise=.16;c.drop=.10;c.feet=pair(hipWidth+.08,.22,.29);p.shoulderSupport=true;targets=local([handX,S[1]-.035,front+.12]);neutral()}
+  if(m==='belt-squat-machine'){c.raise=.12;c.feet=pair(hipWidth+.11,.21,.03);targets=local([handX,S[1]-.20,front+.12]);neutral()}
+  if(m==='hip-thrust'){seat=true;c.drop=.32;c.hinge=-1.15;c.feet=pair(hipWidth+.06,.17,.39);p.thrust=true;targets=local([handX*.80,.72,front+.08]);neutral()}
+  if(m==='reverse-hyper'){seat=true;c.raise=.20;c.hinge=1.52;c.feet=pair(hipWidth+.025,.22,-.35);p.reverse=true;targets=local([handX,S[1]-.02,front+.15]);neutral()}
+  if(m==='donkey-calf-machine'){c.hinge=1.0;c.raise=.08;c.feet=pair(hipWidth+.025,.17,-.15);p.donkey=true;targets=local([handX,S[1]-.12,front+.16]);neutral()}
+  if(m==='leg-press'){sit(-.55);c.feet=pair(hipWidth+.065,.43,.43);p.footplate=true}
+  if(m==='leg-curl'){c.feet=pair(hipWidth+.035,leg.ankle[1]+shin*.88,thigh+shin*.91);c.pitch=-.32}
+  if(m==='hip-abduction'||m==='hip-adduction'){c.feet=pair(hipWidth+(m==='hip-adduction'?.18:.045),leg.ankle[1]+.06,thigh*.9)}
+  if(m==='seated-calf-machine'){c.feet=pair(hipWidth+.035,leg.ankle[1]+.08,thigh*.93);c.pitch=.16}
+  if(m==='standing-calf-machine'){c.raise=.10;c.feet=c.feet.map(v=>add3(v,[0,.10,0]));c.pitch=.08}
+  if(m==='kickback-machine'){c.hinge=.18;c.drop=.045;c.feet[0]=[hipWidth+.04,leg.ankle[1]+.08,-.14];hold=[true,true]}
+  if(m==='pec-deck'){targets=local([S[0]+arm*.54,S[1]-.015,front*.50]);neutral();hint=[.85,-.35,-.27]}
+  else if(m==='reverse-pec-deck'||m==='chest-supported-machine'){targets=local([handX*spread,S[1]-.08,Math.min(arm*.80,front+.20)]);neutral();p.chest=true}
+  else if(m==='incline-press-machine'||m==='decline-press-machine'){targets=local([handX*spread,S[1]-(m==='incline-press-machine'?.02:.18),front+.08]);hint=[.85,-.6,-.35]}
+  else if(m==='preacher-machine'){targets=local([handX*.85,S[1]-arm*.72,front+.10]);p.preacher=true;hint=[.15,-.7,.55]}
+  else if(m==='pullover-machine'){targets=local([handX*.92,S[1]+arm*.75,.075]);hint=[.50,.5,-.25]}
+  else if(m==='lateral-raise-machine'){targets=local([handX+.06,S[1]-arm*.65,.12]);neutral()}
+  else if(m==='neck-machine'||m==='crunch-machine'||m==='torso-rotation'){targets=local([handX,S[1]-(m==='neck-machine'?.37:.12),front+.07]);neutral()}
+  else if(m==='kickback-machine'){targets=local([handX*.90,S[1]-.10,front+.18]);neutral();p.chest=true}
+  else if(m==='standing-calf-machine'){targets=local([handX,S[1]-.12,front+.04]);neutral()}
+  else if(!targets&&seat){targets=local([Math.max(handX,hipWidth+.11),.69,.10]);neutral()}
+  else if(!targets){targets=local(rest()[0]);neutral()}
+ }
+ if(kind==='cable'||kind==='band'){
+  const n=key,gear=s.gear,cuff=gear==='cu',single=['d','cu'].includes(gear),rope=gear==='rope';
+  let high=/pushdown|overhead triceps|high cable curl|face pull|pulldown|pullover|crunch|wood chop/.test(n),low=/curl|raise|row|kickback|deadlift|pull-through|hip |knee |ankle |shrug|wrist|leg extension|leg curl/.test(n)&&!high;
+  p.anchorHeight=high?1.63:low?.18:.92;p.single=single;p.cuff=cuff;p.gear=gear;p.dual=['dual','d'].includes(gear)&&/fly|chest press|high cable curl|scaption/.test(n);p.band=kind==='band';
+  const gripWidth=(rope?.085:gear==='straight'||gear==='ezc'?handX*.83:handX)*spread;
+  if(cuff||kind==='band'&&/leg extension|leg curl|hip abduction|hip adduction|knee extension|glute kickback|ankle|hip flexion|tibialis/.test(n)){
+   c.feet[0]=[hipWidth+.045,leg.ankle[1]+.035,leg.ankle[2]+(/kickback|leg curl/.test(n)?-.08:.07)];if(/abduction/.test(n))c.feet[0][0]+=.10;if(/flexion/.test(n))c.feet[0][1]+=.07;p.cuff=true;p.single=true;targets=local(rest()[0]);hold=[false,false];grasp=[0,0];
+  }else{
+   let t=[gripWidth,S[1]-arm*.82,front*.45];
+   if(/chest press|pallof/.test(n)){t=[gripWidth,S[1]-.12,front+.12];p.anchorHeight=S[1]-.1;if(/chest press/.test(n))p.anchorBehind=true;else p.anchorSide=true}
+   if(/fly|scaption/.test(n)){t=[S[0]+arm*.67,S[1]-.11,.04];p.dual=true;p.anchorHeight=S[1]-.05;if(!/rear delt/.test(n))p.anchorBehind=true}
+   if(/rear delt/.test(n)){t=[gripWidth,S[1]-.07,front+.21];p.dual=true}
+   if(/high cable curl/.test(n)){t=[S[0]+arm*.58,S[1]+.045,.05];p.dual=true}
+   if(/overhead triceps/.test(n)){t=[rope?.085:gripWidth,S[1]+arm*.65,.015];p.anchorBehind=true}
+   if(/straight-arm pulldown|pullover/.test(n)){t=[gripWidth,S[1]+arm*.40,front+.12]}
+   if(/pushdown/.test(n)){t=[gripWidth,S[1]-.14,front+.10]}
+   if(/front raise|lateral raise|shrug|reverse curl|standing curl|wrist curl|bayesian/.test(n)){t=[gripWidth,S[1]-arm*.88,.08];if(/bayesian/.test(n))p.anchorBehind=true}
+   if(/row|deadlift|pull-through|kickback/.test(n)){c.hinge=/deadlift|pull-through|kickback/.test(n)?.52:.22;c.drop=.06;t=[gripWidth,S[1]-arm*.70,front+.12];if(/pull-through/.test(n))p.anchorBehind=true}
+   if(/one-arm row|single-leg rdl/.test(n)){c.feet[1][2]-=.15}
+   if(/wrist|pronation/.test(n)){sit();t=[gripWidth,S[1]-.25,front+.13];p.wristSupport=true}
+   if(/preacher/.test(n)){sit();t=[gripWidth,S[1]-arm*.69,front+.10];p.preacher=true}
+   if(/seated cable row/.test(n)){sit();c.feet=pair(hipWidth+.05,leg.ankle[1]+.07,thigh+shin*.58);t=[gripWidth,S[1]-.15,front+.23]}
+   if(/lat pulldown/.test(n)){sit();t=[gripWidth,S[1]+arm*.84,.06]}
+   if(/crunch/.test(n)){c.drop=.32;c.hinge=.18;c.feet=pair(hipWidth+.04,leg.ankle[1],-.14);t=[.075,S[1]+.08,.08]}
+   if(/wood chop|torso rotation/.test(n)){t=[.09,S[1]-.12,front+.16];p.anchorSide=true}
+   if(/side bend/.test(n)){t=[handX,S[1]-arm*.91,.03];p.anchorSide=true}
+   if(/shoulder external/.test(n)){t=[handX,S[1]-.23,front+.12];p.anchorSide=true}
+   targets=local(t);
+   if(p.dual)hold=[true,true];else if(single){hold=[true,false];grasp=[1,0];targets[1]=local(rest()[0])[1]}
+   if(rope || gear==='d'||gear==='dual'||kind==='band')neutral();
+  }
+ }
+ if(kind==='draft'){
+  const f=s.draft,st=s.station,g=s.gear,weighted=['bb','ez','db','kb','plate','med','sand','trap','safety','dowel','farmer','stone','log','axle','keg','mace','pinch','gripper','wristroller','battle','sled','tire','poles','jumprope','harness','v'].includes(g);
+  p.station=st;p.gear=g;p.gearModel=s.gearModel;p.draft=f;p.weighted=weighted;p.smith=st.startsWith('smith');p.oneHand=/one-arm|suitcase|single-leg|gripper|turkish/.test(key);
+  hold=weighted?[true,!p.oneHand]:[false,false];grasp=hold.map(Number);
+  let t=rest()[0],w=handX*spread;
+  const supine=(height=.0,lean=-Math.PI/2)=>{seat=true;c.drop=.65-(height+Math.max(.09,front*.60));c.hinge=lean;c.feet=pair(hipWidth+.04,height>0?leg.ankle[1]:.09,.30);p.supportHeight=height;}
+  const prone=(height=.0,lean=1.40)=>{seat=true;c.drop=.65-(height+Math.max(.09,front*.56));c.hinge=lean;c.feet=pair(hipWidth+.03,height+.07,-thigh-shin*.62);p.supportHeight=height;};
+  const hanging=(y=1.62)=>{let localHeight=S[1]+arm*.96;c.raise=y-localHeight;c.feet=c.feet.map(v=>add3(v,[0,c.raise,0]));t=[w,S[1]+arm*.94,.015];hold=[true,!p.oneHand];grasp=hold.map(Number);p.suspended=true;p.barHeight=y;};
+  if(f==='pressBench'){supine(st==='floor'?0:.32,st==='smithIncline'?-.96:st==='smithDecline'?-1.79:-Math.PI/2);t=[w,S[1]-.04,front+.15];p.bench=true;}
+  if(f==='overhead'){t=[w,S[1]+arm*.82,.04];if(/log press/.test(key))t=[w,S[1]-.09,front+.08];if(/triceps/.test(key)&&st==='bench'){sit();t=[w,S[1]+arm*.64,.02]}}
+  if(f==='push'||f==='plank'||f==='quad'||f==='pike'){
+   let high=st==='bench'?.33:st==='parallettes'?.20:st==='rings'?.23:g==='ball'?.39:0,quad=f==='quad',pike=f==='pike';
+   prone(high,quad?1.15:pike?1.85:1.38);c.drop=quad?.30:pike?.12:.24-high*.35;c.feet=pair(hipWidth+.055,.09,pike?-.31:quad?-.25:-.48);p.floorContact=true;p.handHeight=high+.045;
+   targets=pair(style==='diamond'?handX*.28:style==='wide'?handX*1.45:handX,p.handHeight,.27);hold=[true,true];grasp=[0,0];if(['rings','parallettes','lowbar','strap'].includes(st)||g==='wheel'){grasp=[1,1];p.gripSupport=true;neutral()}
+   if(/handstand|planche/.test(key)){c.hinge=/handstand/.test(key)?2.90:1.51;c.drop=-.05;c.feet=pair(hipWidth+.02,/handstand/.test(key)?1.24:.30,-.18);targets=pair(handX,high+.045,.16)}
+   if(st==='wall'){c={...c,drop:0,hinge:.12,feet:pair(hipWidth+.035,.094,-.10)};targets=local([handX,S[1]-.07,front+.18]);p.wall=true;grasp=[0,0]}
+  }
+  if(f==='dip'){let low=st==='floor'||st==='parallettes'||st==='bench';c.drop=low?.36:-.18;c.feet=pair(hipWidth+.04,low?.10:.25,low?.38:.06);t=[handX+.045,S[1]-arm*.89,.04];if(st==='bench')t=[handX+.03,.72,-.11];hold=[true,true];grasp=st==='floor'? [0,0]:[1,1];neutral();p.suspended=!low;p.gripSupport=st!=='floor';p.bench=st==='bench'}
+  if(f==='hang'){hanging(st==='captain'?1.28:1.70);if(style==='under')p.under=true;if(style==='wide')t[0]=S[0]+arm*.52;if(st==='captain'){c.raise=.30;c.feet=pair(hipWidth+.035,.37,.05);t=[handX,S[1]-.22,front+.16];p.forearmSupport=true;neutral()}
+   if(/front lever|back lever|human flag/.test(key)){c.hinge=/back lever/.test(key)?-1.45:1.45;c.raise=.49;c.feet=pair(hipWidth+.025,1.12,-.38);t=[w,S[1]+arm*.55,front+.18]}
+   if(/german hang|skin-the-cat/.test(key)){c.hinge=-.50;t=[w,S[1]+arm*.67,-.15]}
+   if(st==='ropeclimb'){t=[.075,S[1]+arm*.72,.10];neutral()}
+  }
+  if(f==='row'){if(['lowbar','rings','strap'].includes(st)){prone(.0,-1.25);c.drop=.30;c.feet=pair(hipWidth+.025,.10,.50);targets=pair(w,.77,.03);hold=[true,true];grasp=[1,1];p.gripSupport=true}else if(['bench','incline','seal'].includes(st)){prone(.33,st==='incline'?.90:Math.PI/2);t=[w,S[1]-arm*.72,front+.05];p.bench=true}else{c.hinge=.64;c.drop=.10;t=[w,S[1]-arm*.85,.11];if(/single-leg/.test(key))c.feet[1]=[-hipWidth,.25,-.33]}}
+  if(f==='curl'){if(st==='bench'){sit();t=[w,S[1]-.26,front+.14]}else t=[w,S[1]-arm*.83,front*.63];if(/wrist roller/.test(key))t=[w*.7,S[1]-.14,front+.19];if(/gripper|pinch/.test(key))t=[handX,S[1]-.33,.12];}
+  if(f==='neck'){if(st==='floor')supine();t=[handX,.82,.08]}
+  if(f==='squat'){c.drop=/wall sit|deep squat|spanish squat/.test(key)?.30:.08;c.hinge=/wall sit/.test(key)?0:.14;c.feet=pair(Math.max(hipWidth+.06,leg.ankle[0]*1.24),.094,.10);if(['bb','safety'].includes(g))t=[w,S[1]+.04,/front squat/.test(key)?front+.025:-.08];else if(g==='kb'||g==='plate')t=[w*.56,S[1]-.20,front+.13];else if(g==='db')t=rest()[0];if(st==='wall')p.wall=true;}
+  if(f==='lunge'){c.feet=[[hipWidth+.04,.094,.23],[-hipWidth-.04,st==='bench'?.35:.094,-.26]];c.drop=.10;c.hinge=.12;if(st==='box')c.feet[0]=[hipWidth+.03,.30,.31];if(g==='bb')t=[w,S[1]+.05,-.08]}
+  if(f==='hinge'||f==='strongPull'){c.hinge=.65;c.drop=.15;t=[w,S[1]-arm*.88,front+.07];if(g==='trap')neutral();if(st==='roman'){c.raise=.13;c.hinge=.77;c.feet=pair(hipWidth+.03,.20,-.39);p.supportHeight=.46}if(st==='sled'){targets=pair(w,.54,.42);p.gripSupport=true;hold=[true,true];grasp=[1,1]}}
+  if(f==='bridge'){supine((st==='bench'||p.smith)?.22:0,-1.30);c.feet=pair(hipWidth+.065,.094,.40);t=[w*.65,.74,front+.08];p.bench=st==='bench'||p.smith}
+  if(f==='prone'){prone(st==='nordic'?.13:.42,st==='nordic'?0:1.50);if(st==='nordic'){c.drop=.39;c.feet=pair(hipWidth+.03,.14,-.27)}else c.feet=pair(hipWidth+.025,.28,-.42);p.bench=st==='bench'}
+  if(f==='side'){prone(0,1.45);c.roll=Math.PI/2;c.drop=.65-(side+.07);c.feet=pair(hipWidth*.3,side+.015,-.43);t=[w,S[1]-.24,.09];}
+  if(f==='standingLeg'){if(/balance|march/.test(key))c.feet[1]=[-hipWidth,.19,.10];if(st==='beam'||st==='box'||g==='balancepad'){c.raise=.14;c.feet=c.feet.map(v=>add3(v,[0,.14,0]))}if(st==='wall')p.wall=true;}
+  if(f==='seated'){if(st==='bench')sit();else{c.drop=.48;c.feet=pair(hipWidth+.06,.094,.34);seat=true}if(g==='med'||g==='plate'||g==='kb'||g==='db')t=[w*.60,S[1]-.22,front+.14];if(st==='reformer'){c.drop=.23;c.feet=pair(hipWidth+.04,.37,.50)}}
+  if(f==='supine'){supine(st==='bench'||st==='decline'?.32:0,st==='decline'?-1.78:-1.48);p.bench=st==='bench'||st==='decline';t=[w,S[1]-.12,front+.09];if(/dragon flag/.test(key)){t=[w,S[1]+.16,.04];hold=[true,true];grasp=[1,1];p.gripSupport=true}}
+  if(f==='carry'){t=[w,S[1]-arm*.90,.04];if(/zercher|keg/.test(key))t=[w*.69,S[1]-.21,front+.17];if(st==='yoke'){t=[w,S[1]+.02,.08];hold=[true,true];grasp=[1,1];p.gripSupport=true}if(g==='trap'||g==='farmer')neutral();}
+  if(f==='throw'){t=[w*.70,S[1]-.13,front+.16];if(g==='battle')t=[w,S[1]-.31,.24];}
+  if(f==='travel'){if(/sprint starts|agility/.test(key)){c.drop=.15;c.hinge=.42;c.feet=[[hipWidth,.094,.20],[-hipWidth,.094,-.28]]}if(g==='poles'||g==='jumprope')t=[w,S[1]-.24,.15];}
+  if(f==='cycle'){sit(.34);c.raise=.12;c.feet=pair(hipWidth+.04,.17,.28);t=[w,S[1]-.15,front+.20];hold=[true,true];grasp=[1,1];neutral();p.gripSupport=true;}
+  if(f==='combat'){t=[w*.83,S[1]+.085,front+.15];c.feet=[[hipWidth,.094,.13],[-hipWidth,.094,-.13]];c.hinge=.06;hold=[false,false];grasp=[1,1]}
+  if(f==='water'){if(!/water walking|treading/.test(key)){let back=/backstroke/.test(key);prone(.17,back?-1.53:1.53);c.feet=pair(hipWidth+.025,.25,-.47);t=[w*.90,S[1]+arm*.78,.08]}else{c.raise=-.13;c.feet=pair(hipWidth+.035,.07,.04);t=[w,S[1]-.20,.18]}p.water=true}
+  if(f==='climb'){c.raise=.15;c.feet=[[hipWidth,.27,.17],[-hipWidth,.35,.17]];t=[w,S[1]+arm*.64,front+.11];hold=[true,true];grasp=[1,1];p.gripSupport=true}
+  if(f==='stretch'){t=[w,S[1]+.17,front+.14];p.gripSupport=true;hold=[true,true];grasp=[0,0]}
+  if(!targets)targets=local(t);
+  if(p.oneHand&&!p.suspended){targets[1]=local(rest()[0])[1];hold[1]=false;grasp[1]=0}
+  if(mode==='neutral'||['farmer','trap','poles','jumprope'].includes(g))neutral();
+ }
+ if(!targets)targets=local(rest()[0]);
+ if(kind==='draft'&&['push','plank','quad','pike'].includes(s.draft)&&!c.roll&&!/handstand|planche/.test(key)&&!p.wall){let F0=stationConfigFrame(body,c);c.feet=c.feet.map((v,i)=>{let h=F0.legs[i].hip,D=sub3(v,h),L=thigh+shin-.012,dy=D[1],dx=D[0],maxZ=Math.sqrt(Math.max(.008,L*L-dx*dx-dy*dy));return [v[0],v[1],h[2]+clamp(D[2],-maxZ,maxZ)]})}
+ if(kind==='machine'&&p.reverse){let F0=stationConfigFrame(body,c);c.feet=F0.legs.map((l,i)=>{let v=c.feet[i],D=sub3(v,l.hip),L=thigh+shin-.01;return add3(l.hip,scale3(D,Math.min(1,L/Math.max(.001,Math.hypot(...D)))))})}
+ const frame=stationConfigFrame(body,c),A=exerciseArms(body,{type:'none',load:0,handleRadius:.018},0,0,frame);
+ const arms=A.map((a,i)=>{let sign=i?-1:1,v=inversePoint(frame.M,targets[i]);v[0]*=sign;return {pose:armIK(r,v,hint),hint,curl:0}});
+ const hands=arms.map((a,i)=>exercisePoint(body,a.pose,i?-1:1,frame.M));
+ // Adjustable handles are positioned at anatomically attainable starting coordinates.
+ // Contact solving locks to these physical coordinates; no independently moving mesh.
+ const handles=targets.map((v,i)=>hold[i]?hands[i].slice():v);
+ let q={frame,config:c,arms,hands,handles,dock:handles.map(v=>v.slice()),axes,kinds:hold.map(()=>mode),closed:grasp[0],grasp,handU:1,key:'lab:'+kind+':'+key,grip,category:'lab',index:0,stage:1,rep:0,plan:{L:arm,width:side,anchors:[],d:{seated:seat||kind==='draft'}},anchors:[],attached:hold.some(Boolean),extended:{spec:s,props:[],gear:s.gear,load:s.load,visible:true,held:false,connected:p,readyFeet:c.feet},supportY:.36};
+ return q;
+}
+
 function extendedLabPose(body,grip,stage=0,settle=0){
+ if(grip.labSpec.connected)return connectedLabPose(body,grip);
  let spec=grip.labSpec,profile=spec.profile,r=body.rig,S=r.shoulder,L=Math.hypot(...sub3(S,r.elbow))+Math.hypot(...sub3(r.elbow,r.grip)),feet0=[1,-1].map(sign=>[sign*r.leg.ankle[0],r.leg.ankle[1],r.leg.ankle[2]]),x=S[0],front=torsoFront(body,.90),u=clamp(stage,0,1),gear=spec.gear,handSize=r.hand.palmHalf,load=spec.load||0;
  let base={drop:0,hinge:0,z:0,raise:0,lat:0,pitch:0,feet:feet0.map(v=>v.slice())},ready={...base},pickup={...base},approach={...base,z:.38,feet:feet0.map(v=>add3(v,[0,0,.38]))},axis=[[1,0,0],[-1,0,0]],targets=null,dock=null,props=[],held=['bb','ez','db','kb','plate','med','sand'].includes(gear),single=['plate','med','sand'].includes(gear)||gear==='kb'&&['goblet','swing'].includes(profile),bar=['bb','ez'].includes(gear),ground=false,seat=false,contact=false;
  let W=bar?eWeight(gear,load):gear==='db'?eWeight(gear,load):null, radius=W?.radius|| (gear==='kb'?.11:gear==='med'?.12:gear==='plate'?.13:.12);
@@ -2255,6 +2382,103 @@ function stationGeometry(body,q,load){
   // Use full existing free-weight geometry, with its individual plate IDs;
   // the grip shaft is transformed into the world anchor defined by the setup.
   const embed=(mesh,center,A,tag)=>{if(!mesh)return;let X=unit3(A),Y=unit3(sub3([0,1,0],scale3(X,X[1])));if(Math.hypot(...Y)<.1)Y=[0,0,1];let Z=cross3(X,Y),base=P.length/3,start=I.length;for(let i=0;i<mesh.positions.length;i+=3){let v=mesh.positions,n=mesh.normals;P.push(...add3(center,add3(scale3(X,v[i]),add3(scale3(Y,v[i+1]),scale3(Z,v[i+2])))));N.push(...add3(scale3(X,n[i]),add3(scale3(Y,n[i+1]),scale3(Z,n[i+2]))));C.push(...mesh.colors.slice(i,i+3))}for(let i of mesh.indices)I.push(i+base);for(let part of mesh.plateParts||[])plateParts.push({key:tag+part.key,start:start+part.start,end:start+part.end})};
+  if(zq.connected){
+   const d=zq.connected,G=q.handles,F=q.frame,L=F.legs,mid=scale3(add3(G[0],G[1]),.5),r=body.rig,s=zq.spec,gk=s.gear,hip=transform(F.M,[0,.65,0]),shoulder=transform(F.M,[0,r.shoulder[1],r.shoulder[2]]),width=Math.max(.34,r.leg.hip[0]*2+.15),backDepth=Math.max(.07,torsoFront(body,.77)*.60);
+   const metal2=[.32,.42,.37],mov=[.15,.21,.18],cush=[.24,.30,.26],matcol=[.16,.23,.20],gripcol=[.69,.80,.53];
+   const registry=id=>globalThis.VYVU_MESH_REGISTRY?.find(m=>m.id===id)?.make();
+   // Place a model around a specified local anchor. Matrix inverse transpose
+   // for normals; keep all transforms in scene coordinates, no viewer offsets.
+   const model=(id,at=[0,0,0],origin=null,scale=[1,1,1],yaw=0)=>{
+    const m=registry(id);if(!m)return false;
+    if(P.length/3+m.positions.length/3>65535)throw Error('Combined apparatus mesh exceeds mobile index budget: '+id);
+    const cos=Math.cos(yaw),sin=Math.sin(yaw),base=P.length/3;
+    if(!origin){let min=Infinity;for(let i=1;i<m.positions.length;i+=3)min=Math.min(min,m.positions[i]);origin=[0,min,0]}
+    for(let i=0;i<m.positions.length;i+=3){let x=(m.positions[i]-origin[0])*scale[0],y=(m.positions[i+1]-origin[1])*scale[1],z=(m.positions[i+2]-origin[2])*scale[2];P.push(at[0]+x*cos+z*sin,at[1]+y,at[2]-x*sin+z*cos);let a=m.normals[i]/scale[0],b=m.normals[i+1]/scale[1],c=m.normals[i+2]/scale[2];N.push(...unit3([a*cos+c*sin,b,-a*sin+c*cos]));C.push(...m.colors.slice(i,i+3))}
+    for(let i of m.indices)I.push(i+base);return true
+   };
+   const handle=(H,A,col=gripcol,half=.062)=>tube(add3(H,scale3(unit3(A),-half)),add3(H,scale3(unit3(A),half)),.022,col,22);
+   const supportSeat=(back=true,chest=false)=>{
+    let y=Math.max(.08,hip[1]-backDepth),z=hip[2]+.02;
+    box([hip[0],y-.041,z],[width,.082,.36],cush);beam([hip[0],.08,z],[hip[0],y-.045,z],.086,metal2);
+    if(back||chest){let dir=unit3([F.M[4],F.M[5],F.M[6]]),normal=unit3([F.M[8],F.M[9],F.M[10]]),center=add3(add3(hip,scale3(dir,.23)),scale3(normal,chest?torsoFront(body,.9)+.035:-backDepth-.035));orient(center,[width*.93,.45,.075],[[F.M[0],F.M[1],F.M[2]],dir,normal],cush);beam([center[0],.075,center[2]+(chest?.14:-.12)],center,.071,metal2)}
+   };
+   const legPad=(v,A=[1,0,0],half=.09,rad=.055)=>tube(add3(v,scale3(A,-half)),add3(v,scale3(A,half)),rad,cush,28);
+   const supportFoot=(i,height=null)=>{let a=L[i].ankle,top=height??Math.max(.03,a[1]-r.leg.ankle[1]);box([a[0],top-.025,a[2]+.04],[.18,.05,.25],black);beam([a[0],.04,a[2]+.04],[a[0],Math.max(.045,top-.05),a[2]+.04],.055,metal2)};
+   if(d.type==='machine'){
+    let m=d.machine;g.labStack=!!d.stack;baseFrame(Math.max(.86,width+.50),1.04,.05);
+    if(d.seat&&!d.thrust&&!d.reverse)supportSeat(!d.chest,d.chest);
+    if(d.chest&&!d.seat){let B=add3(shoulder,[0,-.14,torsoFront(body,.91)+.035]);tilt(B,[width,.31,.085],q.config.hinge,cush);beam([0,.08,B[2]+.14],B,.085)}
+    if(d.preacher){let E=scale3(add3(G[0],G[1]),.5),padPoint=add3(E,[0,.14,-.10]);tilt(padPoint,[width+.10,.31,.095],.68,cush);beam([0,.07,padPoint[2]],padPoint,.085)}
+    if(d.thrust||d.reverse||d.donkey){let B=d.thrust?add3(shoulder,[0,-.09,-.04]):add3(d.reverse?hip:shoulder,[0,-backDepth-.04,0]);tilt(B,[width+.12,.36,.11],Math.PI/2,cush);beam([0,.08,B[2]],B,.09)}
+    for(let i=0;i<2;i++){
+     let sign=i?-1:1,H=G[i],A=L[i].ankle,K=L[i].knee,upper=transform(F.M,[sign*r.shoulder[0],r.shoulder[1],r.shoulder[2]]),pivot=[sign*(width*.5+.15),Math.max(.20,K[1]),K[2]],end=H;
+     if(m==='leg-extension'||m==='leg-curl'){end=m==='leg-extension'?add3(A,[0,.07,.07]):add3(A,[0,-.065,0]);legPad(end);if(m==='leg-curl')legPad(add3(K,[0,.11,-.06]),[1,0,0],.10,.058)}
+     else if(m==='hip-abduction'||m==='hip-adduction'){end=add3(K,[sign*(m==='hip-abduction'?.075:-.075),.015,-.03]);box(end,[.085,.17,.23],cush);pivot=[sign*(width*.5+.16),hip[1]-.11,hip[2]];supportFoot(i)}
+     else if(m==='seated-calf-machine'){end=add3(K,[0,.10,-.03]);box(end,[.19,.10,.22],cush);supportFoot(i)}
+     else if(m==='standing-calf-machine'||d.shoulderSupport){end=add3(upper,[0,.065,0]);box(end,[.18,.10,.24],cush);supportFoot(i);pivot=[sign*(width*.5+.24),upper[1]+.27,upper[2]-.30];if(d.shoulderSupport){let B=add3(hip,[0,.18,-backDepth-.06]);tilt(B,[width,.66,.10],q.config.hinge,cush)}}
+     else if(m==='neck-machine'){end=transform(F.M,[0,1.23,.11]);if(i===0)box(end,[.24,.15,.09],cush);pivot=[sign*(width*.5+.14),end[1]+.14,-.20]}
+     else if(m==='kickback-machine'){end=add3(A,[0,.04,-.06]);if(i===0)box(end,[.20,.18,.06],cush);pivot=[sign*(width*.5+.14),.40,-.10]}
+     else if(d.thrust||d.reverse||d.donkey){end=d.thrust?add3(hip,[0,.085,.03]):d.reverse?add3(A,[0,.04,.02]):add3(hip,[0,.12,0]);legPad(add3(end,[sign*.10,0,0]),[1,0,0],.105,.052);if(!d.reverse)supportFoot(i)}
+     else if(m==='belt-squat-machine'){end=add3(hip,[0,-.15,0]);supportFoot(i);pivot=[sign*(width*.5+.15),.18,-.25];tube(end,[0,.13,.02],.012,steel,16)}
+     else if(d.footplate){end=add3(A,[0,-.035,.08]);box(end,[.25,.11,.25],cush);pivot=[sign*(width*.5+.18),.38,.37]}
+     else{pivot=[sign*(Math.max(Math.abs(H[0]),width*.5)+.12),Math.max(.40,H[1]+(/shrug/.test(m)?-.27:.24)),H[2]-.21];if(m==='pec-deck'||m==='lateral-raise-machine'){let E=transform(F.M,[sign*r.elbow[0],r.elbow[1],r.elbow[2]]);box(add3(E,[sign*.07,0,0]),[.10,.20,.12],cush);beam(E,end,.041,mov)}if(m==='crunch-machine'||m==='torso-rotation')box(add3(shoulder,[sign*.09,-.18,torsoFront(body,.9)+.025]),[.16,.16,.08],cush)}
+     // Fixed post and actual hinged lever attach to the same resistance axle.
+     let foot=[pivot[0],.075,pivot[2]];beam(foot,pivot,.075,metal2);tube(add3(pivot,[-.07,0,0]),add3(pivot,[.07,0,0]),.063,metal2,24);beam(pivot,end,.054,mov);if(Math.hypot(...sub3(end,H))>.12){let B=[sign*(width*.5+.065),H[1]-.10,H[2]];beam([B[0],.08,B[2]],B,.048,metal2);beam(B,H,.041,mov)}handle(H,q.axes[i]);if(!d.stack||i===0)plates(add3(pivot,[sign*.07,0,0]),sign,load);
+    }
+   }
+   if(d.type==='cable'||d.type==='band'){
+    if(d.seat)supportSeat(false);if(d.preacher||d.wristSupport){let B=add3(mid,[0,.06,-.09]);tilt(B,[width,.27,.09],.42,cush);beam([0,.08,B[2]],B,.07)}
+    const Z=d.anchorBehind?-.63:.66,anchors=[],points=d.cuff?[add3(L[0].ankle,[0,.035,0])]:d.dual?G:[d.single?G[0]:mid];
+    for(let i=0;i<points.length;i++){let H=points[i],sign=i?-1:1,x=d.dual?sign*(width*.5+.47):d.anchorSide?.74:.0,anchor=[x,d.anchorHeight,Z];anchors.push(anchor);
+     if(d.band){if(!d.cuff&&!d.single&&!d.dual){for(let j=0;j<2;j++)tube(anchor,G[j],.009,[.64,.74,.27],16)}else tube(anchor,H,.009,[.64,.74,.27],16);if(i===0||d.dual){floor(x,Z,.30,.40);beam([x,.06,Z],[x,1.83,Z],.062,metal2);tube(add3(anchor,[-.055,0,0]),add3(anchor,[.055,0,0]),.036,steel,18)}}
+     else{let tx=x+(d.dual?sign*.14:.38),top=Math.max(1.84,d.anchorHeight+.15);floor(tx,Z,.38,.54);for(let a of [-1,1])tube([tx+a*.09,.10,Z],[tx+a*.09,top,Z],.012,steel,16);beam([tx,.08,Z+.14],[tx,top,Z+.14],.06,metal2);for(let j=0;j<12;j++)box([tx,.12+j*.039,Z],[.22,.034,.19],j===Math.min(11,Math.floor(load/5))?gripcol:black);beam([tx,top,Z],[x,top,Z],.055,metal2);tube(add3(anchor,[-.04,0,0]),add3(anchor,[.04,0,0]),.046,black,20);stripeCable([[tx,.12+11*.039,Z],[tx,top,Z],[x,top,Z],anchor,H],0,.006);mechanics.cables.push({anchor,endpoint:H,points:[anchor,H]})}
+    }
+    if(d.cuff){let H=points[0],rad=Math.max(.035,r.leg.ankle[0]*.26);tube(add3(H,[0,-.035,0]),add3(H,[0,.035,0]),rad+.026,cush,24);}
+    else if(d.gear==='rope'&&!d.band){let junction=add3(mid,[0,.10,.055]);for(let H of G){tube(junction,H,.018,black,18);sphere(add3(H,[0,-.045,0]),[.034,.024,.034],black)}}
+    else if(d.single||d.dual||d.band){for(let i=0;i<(d.single&&!d.dual?1:2);i++){let H=G[i],A=q.axes[i];handle(H,A);if(!d.band){let b=add3(H,[0,.095,0]);for(let v of [-1,1])tube(add3(H,scale3(A,v*.058)),b,.012,steel,14)}}}
+    else{let A=unit3(sub3(G[0],G[1]));if(d.gear==='ezc'){let pts=[add3(G[1],scale3(A,-.055)),G[1],add3(mid,[0,-.025,0]),G[0],add3(G[0],scale3(A,.055))];for(let j=1;j<pts.length;j++)tube(pts[j-1],pts[j],.017,steel,20)}else tube(add3(G[1],scale3(A,-.065)),add3(G[0],scale3(A,.065)),.017,steel,22);for(let H of G)handle(H,A)}
+   }
+   if(d.type==='draft'){
+    let st=d.station,f=d.draft,used=false,low=st==='floor'||st==='mat'||st==='free'||st==='track'||st==='platform';
+    const floorSupport=()=>{let y=Math.max(.02,(d.supportHeight||.32));padBench({type:st==='decline'||st==='smithDecline'?'decline':st==='incline'||st==='smithIncline'?'incline':'bench',pad:y,hinge:q.config.hinge,depth:backDepth})};
+    if(d.bench||['bench','incline','decline','smithFlat','smithIncline','smithDecline','seal','preacher'].includes(st)){if(f==='push'||f==='plank'||f==='pike'){let y=Math.max(.16,d.handHeight-.045||.32);box([0,y-.04,mid[2]],[width+.18,.08,.59],cush);for(let z of [-.20,.20])beam([0,.08,mid[2]+z],[0,y-.08,mid[2]+z],.075,metal2)}else floorSupport();used=true}
+    if(d.smith){for(let sign of [-1,1]){let x=sign*Math.max(.47,width+.09);floor(x,.02,.20,.98);beam([x,.08,-.31],[x,1.88,-.31],.069,metal2);tube([x,.11,mid[2]],[x,1.84,mid[2]],.017,steel,24);box([x,mid[1],mid[2]],[.085,.095,.085],mov)}used=true}
+    if(['pullbar','assistpull','lowbar'].includes(st)){let y=mid[1],z=mid[2],x=Math.max(.48,Math.abs(G[0][0])+.15,Math.abs(G[1][0])+.15);for(let sign of [-1,1]){floor(sign*x,z,.19,.66);beam([sign*x,.08,z],[sign*x,y,z],.073,metal2)}tube([-x,y,z],[x,y,z],.024,steel,24);for(let H of G)handle(H,q.axes[0]);if(st==='assistpull'){box([0,Math.max(.12,L[0].knee[1]-.09),L[0].knee[2]],[width,.09,.29],cush);floor(.52,z,.30,.46);for(let j=0;j<12;j++)box([.52,.11+j*.04,z],[.24,.035,.20],black)}used=true}
+    if(['rings','strap'].includes(st)){for(let i=0;i<2;i++){let H=G[i],A=q.axes[i];if(f==='bridge'||f==='plank')H=L[i].ankle;let U=add3(H,[0,.11,0]);if(st==='rings'){let steps=32;for(let j=0;j<steps;j++){let t=j*2*Math.PI/steps,v=(j+1)*2*Math.PI/steps;let a=add3(U,[.105*Math.cos(t),.105*Math.sin(t),0]),b=add3(U,[.105*Math.cos(v),.105*Math.sin(v),0]);tube(a,b,.018,[.63,.49,.32],12)}}else handle(H,A);beam(add3(U,[0,.11,0]),[U[0],Math.max(1.9,U[1]+.25),U[2]],.027,black)}used=true}
+    if(['parallettes','dip','assistdip','captain'].includes(st)){for(let i=0;i<2;i++){let H=G[i],x=H[0],y=Math.max(.09,H[1]),z=H[2];for(let a of [-1,1]){let dz=st==='parallettes'?.15:.22;floor(x,z+a*dz,.22,.10);beam([x,.06,z+a*dz],[x,y,z+a*dz],.045,metal2)}tube([x,y,z-.19],[x,y,z+.19],.023,steel,22);handle(H,[0,0,1]);if(st==='captain')box([x,y-.075,z-.15],[.16,.075,.31],cush)}if(st==='assistdip')box([0,Math.max(.12,L[0].knee[1]-.08),L[0].knee[2]],[width,.09,.31],cush);used=true}
+    if(st==='ropeclimb'){let H=G[0];floor(0,H[2],.72,.68);beam([-.42,.08,H[2]],[ -.42,2.2,H[2]],.071,metal2);beam([-.42,2.2,H[2]],[H[0],2.2,H[2]],.071,metal2);tube([H[0],.12,H[2]],[H[0],2.2,H[2]],.025,cush,24);used=true}
+    if(st==='pole'){let H=G[0];model(d.model,[H[0],0,H[2]],[0,0,0]);used=true}
+    if(st==='box'){let a=L[0].ankle,y=Math.max(.20,a[1]-.094);if(f==='squat'){model(d.model,[0,0,-.25]);}else box([a[0],y/2,a[2]+.04],[.41,y,.45],cush);used=true}
+    if(st==='wall'){box([0,.80,(f==='squat'?-.23:mid[2]+.04)],[1.2,1.6,.08],metal2);used=true}
+    if(st==='landmine'){let center=mid,A=unit3(sub3(G[0],G[1])),tail=[0,.10,-.67];model(d.model,tail,[0,.08,0]);tube(tail,center,.024,steel,24);for(let H of G)handle(H,A);used=true}
+    if(['roman','ghd','nordic','sissy'].includes(st)){let center=st==='nordic'?scale3(add3(L[0].knee,L[1].knee),.5):hip;model(d.model,[center[0],0,center[2]],st==='nordic'?[0,0,.14]:[0,0,.17],[.92,st==='nordic'?.80:Math.max(.47,center[1]/.78),.80]);used=true}
+    if(st==='blocks'){for(let sign of [-1,1])box([sign*.39,.13,mid[2]],[.30,.26,.33],metal2);used=true}
+    if(st==='rack'){let x=Math.max(.47,width+.12);for(let sign of [-1,1]){floor(sign*x,mid[2]-.14,.17,.70);beam([sign*x,.07,mid[2]-.14],[sign*x,mid[1]+.27,mid[2]-.14],.06,metal2);box([sign*x,mid[1]-.03,mid[2]],[.11,.04,.14],steel)}used=true}
+    if(st==='spin'||st==='roadbike'||st==='boat'){
+     if(st==='boat'){model(d.model,[0,0,hip[2]],[0,0,-.12],[1,.68,1]);box([0,hip[1]-backDepth-.035,hip[2]],[width,.07,.24],cush);for(let i=0;i<2;i++){let H=G[i],sign=i?-1:1;tube(H,[sign*.94,H[1]-.05,H[2]+.12],.014,steel,20);box([sign*.94,H[1]-.05,H[2]+.12],[.26,.035,.11],cush)}}
+     else{let saddle=[hip[0],hip[1]-backDepth-.03,hip[2]-.02],crank=[0,.24,.16],frontWheel=[0,.29,.47],rearWheel=[0,.29,-.38];box(saddle,[.23,.065,.26],cush);beam([0,.10,saddle[2]],saddle,.065,metal2);beam(crank,saddle,.064,metal2);beam(crank,[0,mid[1],mid[2]],.065,metal2);beam([0,mid[1],mid[2]],G[0],.035,mov);beam([0,mid[1],mid[2]],G[1],.035,mov);for(let H of G)handle(H,[0,0,1]);if(st==='spin'){baseFrame(.58,.84,0);tube(add3(frontWheel,[-.09,0,0]),add3(frontWheel,[.09,0,0]),.25,dark,32);beam(crank,frontWheel,.07,metal2)}else{for(let a of [frontWheel,rearWheel]){tube(add3(a,[-.035,0,0]),add3(a,[.035,0,0]),.28,dark,40);tube(add3(a,[-.04,0,0]),add3(a,[.04,0,0]),.24,metal2,32);beam(crank,a,.045,metal2)}}for(let i=0;i<2;i++){let a=L[i].ankle,sign=i?-1:1;beam([sign*.09,crank[1],crank[2]],a,.033,mov);box([a[0],a[1]-.075,a[2]+.025],[.16,.035,.12],black)}}
+     used=true;
+    }
+    if(st==='pool'){model(d.model,[0,-.03,0],[0,0,0],[1,.75,1]);used=true}
+    if(st==='anchor'){model(d.model,[0,0,.65]);used=true}
+    if(st==='beam'){model(d.model,[0,0,0]);used=true}
+    if(!used&&(!low||['mat','platform','track'].includes(st)))model(d.model);
+    if(low&&st==='floor'&&['push','quad','supine','plank','bridge','side','prone','seated','pike'].includes(f))box([0,.012,0],[.76,.024,1.47],matcol);
+    if(gk==='bb'||gk==='ez'||gk==='db'){
+     let W=equipmentSpec(gk==='bb'?'olympic':gk==='ez'?'ez':'dumbbells',load||s.load||0);
+     if(st!=='landmine'){if(gk==='db'){for(let i=0;i<(d.oneHand?1:2);i++)embed(equipmentMesh(W,0,body.rig.hand),G[i],q.axes[i],'draft-db'+i+':')}else{W.labBaseGrip=Math.hypot(...sub3(G[0],G[1]))*.5;embed(equipmentMesh(W,Math.hypot(...sub3(G[0],G[1])),body.rig.hand),mid,unit3(sub3(G[0],G[1])),'draft-bar:')}}
+    }else if(['vest','belt','assist','stack','lever','none','body'].includes(gk)){/* rendered by the existing wearable/selected station */}
+    else if(gk==='band'||gk==='harness'){let a=add3(hip,[0,0,-.04]);if(st==='floor'){if(/walk|clamshell|kick|leg|march/.test(s.exercise)){let A=L[0].knee,B=L[1].knee;tube(A,B,.012,[.64,.74,.27],20)}else for(let i=0;i<2;i++)tube(L[i].ankle,G[i],.010,[.64,.74,.27],20)}else tube(a,[0,.60,.65],.013,[.64,.74,.27],20)}
+    else if(gk==='ankle'){for(let i=0;i<2;i++)tube(add3(L[i].ankle,[0,.025,0]),add3(L[i].ankle,[0,.095,0]),.060,cush,24)}
+    else if(['gloves','farmer','kb','gripper','pinch','poles','skates','skis','slider'].includes(gk)){
+     for(let i=0;i<(d.oneHand?1:2);i++){let H=['skates','skis','slider'].includes(gk)?L[i].ankle:G[i],origin=gk==='kb'?[0,.29,0]:gk==='farmer'?[0,.31,0]:gk==='poles'?[0,.68,0]:['skates','skis','slider'].includes(gk)?[0,.10,0]:[0,.05,0];model(d.gearModel,H,origin,gk==='gloves'?[.76,.76,.76]:[1,1,1])}
+    }else if(gk==='ball'){let H=f==='bridge'?scale3(add3(L[0].ankle,L[1].ankle),.5):f==='plank'?mid:f==='supine'?add3(mid,[0,.05,0]):[0,0,.29];model(d.gearModel,H,f==='bridge'?[0,.43,0]:f==='plank'?[0,.59,0]:f==='supine'?[0,.33,0]:null,[.82,.82,.82])}
+    else if(gk==='battle'){for(let i=0;i<2;i++)stripeCable([G[i],[G[i][0],.10,.39],[0,.12,.65]],0,.018)}
+    else if(gk==='wheel'){let H=mid;tube(add3(H,[-.20,0,0]),add3(H,[.20,0,0]),.017,steel,20);tube(add3(H,[-.047,0,0]),add3(H,[.047,0,0]),.085,black,24)}
+    else if(['blocks','cones','tire','sled','balancepad','roller','yogablock','towel','strapgear'].includes(gk)){if(st!=='sled')model(d.gearModel,gk==='cones'?[.35,0,.60]:gk==='tire'?[0,0,.38]:gk==='balancepad'?[0,.05,0]:[0,0,.18]);}
+    else if(gk==='trap'){model(d.gearModel,mid,[0,.09,0],[Math.max(.65,Math.abs(G[0][0]-G[1][0])/.68),1,1]);}else if(d.gearModel){let origin=['safety','dowel','axle','log','wristroller','jumprope'].includes(gk)?[0,0,0]:null;model(d.gearModel,d.weighted?mid:[0,0,.18],origin)}
+   }
+  }
   if(zq.visible&&zq.held){let G=q.handles,C0=scale3(add3(G[0],G[1]),.5),gear=zq.gear;
    if(zq.W){let W=zq.W;W.labGripOptions=s.gripOptions||[];W.labGripStyle=g.labStyle||'standard';W.labBaseGrip=Math.hypot(...sub3(G[0],G[1]))*.5;if(zq.bar){let A=unit3(sub3(G[0],G[1])),mesh=equipmentMesh(W,Math.hypot(...sub3(G[0],G[1])),body.rig.hand);embed(mesh,C0,A,'bar:')}else for(let i=0;i<(s.oneHand?1:2);i++)embed(equipmentMesh(W,0,body.rig.hand),G[i],q.axes[i],'db'+i+':')}
    else if(gear==='kb'){for(let i=0;i<(zq.single?1:s.oneHand?1:2);i++){let H=zq.single?C0:G[i],r=clamp(.06+.0021*zq.load,.07,.15),A=unit3(zq.single?sub3(G[0],G[1]):q.axes[i]),half=zq.single?Math.max(.07,Math.hypot(...sub3(G[0],G[1]))*.5+.025):.075,a=add3(H,scale3(A,-half)),b=add3(H,scale3(A,half)),c=add3(H,[0,-r-.08,0]);sphere(c,[r,r*.91,r],dark);tube(a,b,.019,steel,16);tube(a,add3(add3(c,scale3(A,-r*.45)),[0,r*.78,0]),.019,steel,16);tube(b,add3(add3(c,scale3(A,r*.45)),[0,r*.78,0]),.019,steel,16)}}
@@ -4293,6 +4517,7 @@ function labModelID(station,gear=null){
  if(k==='bench'&&n==='seal row')return 'seal-row-bench';
  if(k==='stair'&&n==='stepper')return 'stepper';return labStationModels[k];
 }
+const labDraftProfiles={"one-arm push-up":"push","plyometric push-up":"push","shrimp squat":"squat","level walking":"travel","incline walking / hiking":"travel","jogging / distance running":"travel","hill running":"travel","sprinting":"travel","trail running / rucking":"travel","cat-cow":"quad","world's greatest stretch / lunge rotation":"lunge","hip flexor stretch":"lunge","yoga sun salutation":"stretch","breathing / guided cooldown":"seated","flat bench press":"pressBench","incline press":"pressBench","decline press":"pressBench","close-grip bench press":"pressBench","squeeze press":"pressBench","lying triceps extension / skull crusher":"pressBench","overhead press":"overhead","overhead squat":"overhead","overhead triceps extension":"overhead","log press / axle press":"overhead","plate halo / kb halo":"overhead","push-up":"push","archer / uneven push-up":"push","bodyweight triceps extension":"push","ring fly / ring push-up":"push","mountain climber":"push","bear plank shoulder tap":"push","serratus wall slide / push-up plus":"push","dip":"dip","bench dip":"dip","l-sit / tuck sit":"dip","v-sit / manna progression":"dip","pike push-up":"pike","handstand push-up":"pike","handstand hold / walk":"pike","planche / tuck planche":"pike","pull-up":"hang","chin-up":"hang","dead hang / towel hang":"hang","archer pull-up":"hang","one-arm pull-up":"hang","rope climb":"hang","hanging knee raise":"hang","hanging straight-leg raise":"hang","windshield wiper":"hang","muscle-up":"hang","front lever":"hang","back lever":"hang","skin-the-cat":"hang","german hang":"hang","human flag":"hang","inverted row":"row","t-bar / landmine row":"row","one-arm row":"row","chest-supported row":"row","scapular retraction row":"row","prone y/t/w raise":"row","single-leg rdl":"row","standing curl":"curl","forearm pronation/supination":"curl","wrist curl":"curl","reverse wrist curl":"curl","wrist radial/ulnar deviation":"curl","gripper close":"curl","plate pinch / block pinch":"curl","wrist roller":"curl","neck flexion / extension":"neck","neck lateral flexion / rotation":"neck","front squat":"squat","box squat":"squat","pause / tempo squat":"squat","safety-bar squat":"squat","hack squat":"squat","pendulum squat":"squat","belt squat":"squat","pistol squat":"squat","sissy squat":"squat","wall sit":"squat","spanish squat":"squat","deep squat hold":"squat","split squat":"lunge","bulgarian split squat":"lunge","forward / reverse lunge":"lunge","lateral lunge / cossack squat":"lunge","step-up / step-down":"lunge","trap-bar deadlift":"hinge","romanian deadlift":"hinge","rack pull / block pull":"hinge","good morning":"hinge","back extension / hyperextension":"hinge","donkey calf raise":"hinge","hip thrust":"bridge","glute bridge":"bridge","slider / ball leg curl":"bridge","reverse hyper":"prone","glute-ham raise":"prone","nordic curl":"prone","hip abduction":"side","hip adduction":"side","clamshell":"side","copenhagen plank":"side","thoracic open book / rotation":"side","donkey kick / fire hydrant":"quad","bird dog":"quad","ab wheel rollout":"quad","front plank":"plank","body saw":"plank","stir-the-pot":"plank","lateral band walk / monster walk":"standingLeg","hip flexion / resisted march":"standingLeg","standing calf raise":"standingLeg","tibialis raise":"standingLeg","ankle inversion/eversion":"standingLeg","toe flexion/short foot":"standingLeg","calf / ankle dorsiflexion mobility":"standingLeg","single-leg balance / reach":"standingLeg","tandem walk / balance beam":"standingLeg","yoga standing balance poses":"standingLeg","seated calf raise":"seated","russian twist":"seated","side bend":"seated","hamstring stretch":"seated","yoga floor poses and breathing":"seated","foam rolling":"seated","pilates reformer":"seated","turkish get-up":"seated","crunch":"supine","sit-up":"supine","reverse crunch":"supine","lying leg raise":"supine","v-up / jackknife":"supine","flutter / scissor kick":"supine","dead bug":"supine","dragon flag":"supine","farmer carry":"carry","suitcase carry":"carry","zercher / bear-hug carry":"carry","yoke walk":"carry","keg lift / carry":"carry","shrug":"carry","atlas stone lift":"strongPull","tire flip":"strongPull","sled push":"strongPull","sled drag":"strongPull","hand-over-hand sled pull":"strongPull","medicine ball chest pass":"throw","rotational medicine ball throw":"throw","landmine rotation":"throw","landmine press":"throw","mace / club swing":"throw","battle rope waves":"throw","battle rope slams":"throw","sprint starts / acceleration":"travel","agility change of direction":"travel","resistance-band resisted walk/run":"travel","nordic walking":"travel","cross-country skiing":"travel","slide board":"travel","jump rope":"travel","butt kicks / skipping":"travel","skating / rollerblading":"travel","field/court shuttle drills":"travel","recreational sport modules":"travel","spin / standing cycling":"cycle","road / mountain biking":"cycle","outdoor rowing / paddling":"cycle","shadowboxing":"combat","heavy bag boxing":"combat","kickboxing / martial arts drills":"combat","freestyle swimming":"water","backstroke":"water","breaststroke":"water","butterfly":"water","water walking / aqua aerobics":"water","treading water":"water","rock climbing / bouldering":"climb","pec doorway / lat stretch":"stretch"};
 function labResolved(station,gear,style){
  let ex=labCurrent();if(!ex||!station||!gear)return null;
  let n=ex.name.toLowerCase(),k=station.key;
@@ -4301,12 +4526,15 @@ function labResolved(station,gear,style){
  const alias={preacher:'bench',seal:'bench',legpress:'machine',legpressPlate:'plateMachine',stepper:'stair',platform:'free'};
  let source={...station,key:alias[k]||k};
  let spec=labResolve(ex,source,gear==='ezc'?'ez':gear,style,labState.category);
- if(!spec)return null;
- if(spec.category==='machine'&&['flat bench press','close-grip bench press','incline press','decline press'].includes(n))return null;
- if(spec.category==='calisthenic'&&spec.index===0&&['archer pull-up','scapular pull-up','hanging knee raise','hanging straight-leg raise','toes-to-bar','muscle-up','front lever','back lever','german hang','windshield wiper'].includes(n)&&!['hanging knee raise','hanging straight-leg raise','toes-to-bar','scapular pull-up'].includes(n))return null;
+ const fallback=()=>{let connected=['machine','plateMachine','legpress','legpressPlate'].includes(k)?'machine':k==='cable'?'cable':k==='anchor'&&gear==='band'?'band':'draft',draft=labDraftProfiles[n];if(connected==='draft'&&!draft)return null;return {kind:'station',category:'lab',index:0,key:'lab:'+connected+':'+n,profile:'connected',connected,draft,model:labModelID(station),gearModel:labModelID(station,gear),exercise:n,station:k,gear,style:style||'standard',visible:true,load:labState.load,stack:['machine','legpress'].includes(k)}};
+ if(!spec)return fallback();
+ if(['box','bench','wall','track','mat'].includes(k)&&labDraftProfiles[n]&&(spec.category==='calisthenic'||spec.category==='lab'&&['pushupArcher','pushupOne','pike','balance','quad','lungeStretch','halfKneel','standing','seatedFloor','plank','sprint'].includes(spec.profile)))return fallback()||spec;
+ if(['smith','smithFlat','smithIncline','smithDecline'].includes(k)||['assistpull','assistdip','captain','lowbar','parallettes','strap','roman','ghd','nordic','sissy','pole','ropeclimb'].includes(k))return fallback()||spec;
+ if(spec.category==='machine'&&['flat bench press','close-grip bench press','incline press','decline press'].includes(n))return fallback();
+ if(spec.category==='calisthenic'&&spec.index===0&&['archer pull-up','scapular pull-up','hanging knee raise','hanging straight-leg raise','toes-to-bar','muscle-up','front lever','back lever','german hang','windshield wiper'].includes(n)&&!['hanging knee raise','hanging straight-leg raise','toes-to-bar','scapular pull-up'].includes(n))return fallback();
  if(spec.kind==='station'&&spec.category==='lab')spec={...spec,station:source.key,visible:true,load:labState.load,style:style||'standard'};
  if(gear==='ezc')spec={...spec,gear:'ezc',attachment:'EZ bar'};
- if(k==='legpress'||k==='legpressPlate')return null;
+ if(k==='legpress'||k==='legpressPlate')return fallback();
  return spec;
 }
 function labRegistryItem(id){return globalThis.VYVU_MESH_REGISTRY?.find(m=>m.id===id)}
@@ -4314,7 +4542,7 @@ function labStationPreview(station,key){
  let gear=station.gear[0],spec=labResolved(station,gear,null),model=labRegistryItem(labModelID(station)),colour=labColours.stations[station.key];
  let make=model?.make;
  // For rigged apparatus, inspect the same geometry used in the final ready pose.
- if(body&&spec?.kind==='station'&&spec.category!=='lab'){make=()=>{let g=labMakeGrip({...spec,hidden:spec.category==='cable',visible:true}),q=engine.stationPose(body,spec.category,spec.index,g,0,0),m=engine.stationGeometry(body,q,0);return m?.indices.length?m:model?.make()}}
+ if(body&&spec?.kind==='station'&&(spec.category!=='lab'||spec.connected==='machine')){make=()=>{let g=labMakeGrip({...spec,hidden:spec.category==='cable',visible:true}),q=engine.stationPose(body,spec.category,spec.index,g,spec.connected?1:0,0),m=engine.stationGeometry(body,q,0);return m?.indices.length?m:model?.make()}}
  return {key,name:station.name,colour,group:'Machine / station',icon:station.icon||station.key,make:make||(()=>{throw Error('Station preview pending')})};
 }
 function labGearPreview(station,gear){
@@ -4326,7 +4554,7 @@ function labGripPreview(station){
  let gear=labState.gear,styles=labGripOptions(labConfig(),station),spec=labResolved(station,gear,styles[0]),a=[],model=labGearPreview(station,gear);
  const anchors=(style,points)=>points.forEach(point=>{if(point?.every(Number.isFinite))a.push({point,colour:labColours.grip[style],style})});
  const focus=points=>{if(!points.length)return null;let lo=[0,1,2].map(k=>Math.min(...points.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...points.map(p=>p[k])));return {center:lo.map((x,k)=>(x+hi[k])/2),extent:Math.max(.30,Math.hypot(...hi.map((x,k)=>x-lo[k]))*1.5+.12),angle:.18,tilt:.13}};
- if(body&&spec?.kind==='station'&&['machine','calisthenic','cardio'].includes(spec.category)){
+ if(body&&spec?.kind==='station'&&(['machine','calisthenic','cardio'].includes(spec.category)||spec.connected==='machine'||spec.connected==='draft'&&['assistpull','assistdip','lowbar','parallettes','captain','rings','strap','pole'].includes(station.key))){
   let first=labMakeGrip({...spec,style:styles[0]}),q=engine.stationPose(body,spec.category,spec.index,first,1,0);
   for(let style of styles){let r=labResolved(station,gear,style);if(!r)continue;let g=labMakeGrip({...r,style}),p=engine.stationPose(body,r.category,r.index,g,1,0);anchors(style,p.handles||[])}
   return {...model,name:station.name,group:'Grip contact points',make:()=>{let m=engine.stationGeometry(body,q,labState.load||0);return m?.indices.length?m:labRegistryItem(labModelID(station))?.make()},anchors:a,focus:focus(a.map(v=>v.point))};
@@ -4383,7 +4611,7 @@ function labWizardRender(){
  if(step==='form'){row(forms.map(o=>({...o,key:o.name,colour:labColours.form[o.name]})));return}
  const rep=AD.hasRep(),opts=[{key:'play',name:'Play repetition',svg:IC.play,colour:labColours.next,disabled:!ready||!rep,reason:'Author a repetition in the animation designer first'},{key:'new',name:'Choose another exercise',svg:labMovementSymbol(labCurrent(),labState.category),colour:labColours.categories[labState.category]}];
  labNamedRow(opts,k=>{if(k==='play'){if(AD.state.playing){AD.wizardReset();labReadyReset();labRender();requestDraw()}else{if(AD.openReadyEditor(false))AD.playRep();requestDraw()}}else{AD.wizardReset();while(labHistory.length&&labState.step!=='exercise'&&labState.step!=='category')Object.assign(labState,labHistory.pop());if(labState.step==='complete'){labState.exercise=null;labResetOptions();labState.step='exercise'}labReadyReset();labRender();AD.saveNavigation()}});
- labPrompt.textContent=ready?(rep?'Ready · repetition available':'Ready pose · author repetition to play'):'Ready pose requires calibration';
+ labPrompt.textContent=ready?(rep?'Ready · repetition available':labRuntime?.connected?'Initial pose · review or edit':'Ready pose · author repetition to play'):'Initial pose · needs adjustment';
 }
 
 function labRender(){
@@ -4633,9 +4861,9 @@ const AD=(()=>{let db=DesignerCore.read(localStorage),state={enabled:false,clip:
  function saveNavigation(){persist()}
  function openReadyEditor(show=true){
   if(typeof labReadyTick!=='function'||labState.step!=='complete'||labScreen!=='avatar')return false;
-  let q=labReadyTick(1/60);if(!q||q.motion?.ready===false)return false;
+  let q=labReadyTick(1/60);if(!q||(!show&&q.motion?.ready===false))return false;
   let p=setupSnapshot(engine,body,{...q,hands:q.hands||q.arms.map((a,i)=>engine.exercisePoint(body,a.pose,i?-1:1,q.frame.M))});
-  p.anchors=[!!q.motion?.contacts?.[0]?.requested,!!q.motion?.contacts?.[1]?.requested,false,false];if(q.key==='legpress'||q.key==='bike'||q.key==='rower')p.anchors[2]=p.anchors[3]=true;p.close=q.grasp?.slice()||[0,0];p.stationStage=1;p.rep=q.rep||0;p.head=[q.frame.headTilt||0,q.frame.headYaw||0];
+  p.anchors=[!!q.motion?.contacts?.[0]?.requested,!!q.motion?.contacts?.[1]?.requested,false,false];if(q.key==='legpress'||q.key==='bike'||q.key==='rower'||q.extended?.connected?.footplate)p.anchors[2]=p.anchors[3]=true;if(q.extended?.connected?.cuff)p.anchors[2]=true;p.close=q.grasp?.slice()||[0,0];p.stationStage=1;p.rep=q.rep||0;p.head=[q.frame.headTilt||0,q.frame.headYaw||0];
   if(q.motion?.contacts){p.handAcross=q.motion.contacts.map(v=>v.basis.A.slice());p.handDir=q.motion.contacts.map(v=>v.basis.Y.slice())}
   clearTime();state.phase='rep';state.id=D.key(labState,'rep');state.base=q;state.readyStart=D.copy(p);state.clip=D.repetition(db,labState,p);state.time=0;state.preview=q;state.previous=null;state.status='Ready pose';if(show)toggleState(true);persist();refresh();requestDraw();return true
  }
@@ -4689,4 +4917,4 @@ new ResizeObserver(()=>{if(!labMode)return;let w=labRoot.clientWidth;if(w&&w!==l
 
 })();
 </script>
-<script src="mesh-sourced.js?v=055"></script><script src="mesh-gallery.js?v=075"></script></body></html>
+<script src="mesh-sourced.js?v=055"></script><script src="mesh-gallery.js?v=076"></script></body></html>
