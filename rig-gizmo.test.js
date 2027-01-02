@@ -1,0 +1,20 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),h=fs.readFileSync('index.html','utf8'),scripts=[...h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]).filter(x=>x.trim());vm.runInThisContext(scripts[0]);let ui=scripts[1];vm.runInThisContext(ui.slice(ui.indexOf('const DesignerCore='),ui.indexOf('const AD='))+';globalThis.D=DesignerCore');const E=VYVU_LITE,dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])),sub=(a,b)=>a.map((v,i)=>v-b[i]),near=(a,b,t=.0001)=>Math.abs(a-b)<t;
+let axisChecks=0,ringChecks=0;for(let yaw of [-2.3,-1.3,-.4,.4,1.3,2.3])for(let pitch of [-.7,-.24,.24,.7]){
+ let scale=230,project=([x,y,z])=>[180+scale*(x*Math.cos(yaw)-z*Math.sin(yaw)),220-scale*(y*Math.cos(pitch)-(x*Math.sin(yaw)+z*Math.cos(yaw))*Math.sin(pitch))],c=[.2,.8,.1];
+ for(let g of D.gizmo(c,project,scale,false)){if(g.depth)continue;let d=g.der.map(v=>v*.12);assert(near(D.translateDrag(g,...d,scale),.12));let hit=D.hitGizmo([g],g.end);assert(hit?.g.i===g.i);axisChecks++}
+ for(let g of D.gizmo(c,project,scale,true)){let t=.7,a=1.15,pt=z=>[g.U[0]*Math.cos(z)+g.V[0]*Math.sin(z),g.U[1]*Math.cos(z)+g.V[1]*Math.sin(z)],move=sub(pt(t+a),pt(t));if(Math.abs(g.U[0]*g.V[1]-g.U[1]*g.V[0])<Math.max(Math.hypot(...g.U),Math.hypot(...g.V))**2*.12)continue;assert(near(D.ringDrag(g,t,...move),a));assert(D.hitGizmo([g],g.points[12].xy));ringChecks++}
+}
+function snap(q){return {root:Array.from(q.frame.M),hands:q.hands.map(v=>v.slice()),feet:q.frame.legs.map(v=>v.ankle.slice()),elbows:q.arms.map(a=>a.hint.slice()),knees:q.frame.legs.map(l=>l.pole.slice()),head:[0,0],spine:[[0,0,0],[0,0,0]],footPitch:[0,0],footRoll:[0,0],footYaw:[0,0],twist:[0,0],close:[0,0],anchors:[false,false,false,false],rep:q.rep||0}}
+let benchChecks=0,maxBenchError=0,maxFoot=0,worldAxisChecks=0,maxShoulder=0,maxElbow=0,frames=0;
+for(let params of [{fatMass:6},{fatMass:14},{fatMass:55},{fatMass:90},{frame:'female',fatMass:55},{muscle:75,fatMass:14}]){
+ let b=E.build({...E.presets.balanced,...params}),r=b.rig,station=E.stationPose(b,'calisthenic',0,E.stationGrip('calisthenic',0),0,0),s=snap(station),q=E.designerPose(b,station,s),bone=(q,n)=>E.motionSkeleton(b,q).find(x=>x.name===n).world;
+ let bench=E.exerciseFrame(b,5,0,[0,0,0,0,0],1),target=E.transform(bench.M,[0,.95,0]),delta=sub(target,bone(q,'thoracic')),p=E.designerEdit(b,q,s,'thoracic',delta),o=E.designerPose(b,station,p);
+ let err=dist(bone(o,'thoracic'),target);maxBenchError=Math.max(maxBenchError,err);assert(err<.0001,'chest reaches bench target');assert(Math.abs(o.frame.M[5])<.4,'torso reaches reclined pose');for(let i=0;i<2;i++){let l=o.frame.legs[i];assert(near(dist(l.hip,l.knee),dist(r.leg.hip,r.leg.knee)));assert(near(dist(l.knee,l.ankle),dist(r.leg.knee,r.leg.ankle)));maxFoot=Math.max(maxFoot,l.footError)}benchChecks++;
+ // Root rotation in all three global axes independent of initial orientation.
+ for(let i=0;i<3;i++){let axis=[0,0,0];axis[i]=1;let n=E.designerEdit(b,o,p,'pelvis',[0,0,0],i,.3),expected=E.mul4(E.axisMatrix(axis,.3,bone(o,'pelvis')),new Float32Array(p.root));assert(dist(n.root,Array.from(expected))<.0001);worldAxisChecks++}
+ // World-space hand move on a rotated avatar: requested target moves only on chosen axis.
+ for(let i=0;i<3;i++){let d=[0,0,0];d[i]=.025;let n=E.designerEdit(b,o,p,'handR',d);assert(dist(sub(n.hands[0],bone(o,'handR')),d)<.0001);worldAxisChecks++}
+ // Sweep slowly across changing bend planes and verify bounded upper arm rotation.
+ for(let i=0;i<4;i++){let base=E.stationPose(b,'machine',i,E.stationGrip('machine',i),1,0),p=snap(base),prev=null;for(let j=0;j<=120;j++){let x=D.copy(p);x.hands[0][1]+=.18*Math.sin(j*Math.PI/120);x.hands[0][2]+=.08*Math.sin(j*Math.PI/60);let o=E.designerPose(b,base,x,prev,1/60);if(prev){let a=E.armDelta(prev.arms[0].pose.upper,o.arms[0].pose.upper).angle*180/Math.PI,f=E.armDelta(prev.arms[0].pose.fore,o.arms[0].pose.fore).angle*180/Math.PI;maxShoulder=Math.max(maxShoulder,a);maxElbow=Math.max(maxElbow,f);assert(a<10&&f<15,'no abrupt limb rotation')}prev=o;frames++}}
+}
+console.log({axisChecks,ringChecks,worldAxisChecks,benchChecks,maxBenchError,maxFoot,frames,maxShoulder,maxElbow});
